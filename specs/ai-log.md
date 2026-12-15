@@ -554,3 +554,54 @@ recursos y cubrir explícitamente el flag `Secure` de la cookie.
   del subagente `revisor` antes del merge.
 - El JWT sigue sin revocación en el servidor al hacer logout; aceptado en el
   MVP.
+
+---
+
+## AI-009 - Cierre del PR de autenticación y del issue #4
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-15 |
+| Issue | #4 |
+| Agente | `codigo` (orquestador principal) con revisión final del subagente `revisor` |
+| Rama | `docs/4-cierre-auth` (registro posterior al merge de `feat/4-auth`) |
+| Commits | `a0cb143` (merge commit) y esta entrada |
+| Estado | Terminado |
+
+### Tarea
+
+Registrar el cierre real del PR #12 y del issue #4 tras la revisión final y el
+merge a `develop`.
+
+### Archivos
+
+- `specs/ai-log.md` (esta entrada)
+
+### Decisiones
+
+- El subagente `revisor` emitió veredicto final `APROBADO` sin bloqueantes ni
+  importantes pendientes sobre el head `debd3bb`.
+- El PR #12 se fusionó con merge commit `a0cb143`; la rama `feat/4-auth` se
+  eliminó en remoto.
+- GitHub no cerró automáticamente el issue #4 al fusionar; se cerró manualmente
+  tras verificar el merge y el CI de `develop`, dejando constancia de que el
+  aislamiento de recursos ajenos queda en #5/#6/#7/#8 y `AC-VAL-03` en #5/#7.
+- Se conservan sin reescribir `AI-006`, `AI-007` y `AI-008` como historial.
+
+### Pruebas
+
+- CI de `develop` tras el merge: run `49579924160` en verde (`Comprobar
+  proyecto` y `Lint, tipos y pruebas`).
+- Última ejecución local en la rama: lint, typecheck, build y 35 pruebas en 7
+  archivos, todas aprobadas.
+
+### Riesgos y pendientes
+
+- El JWT sigue sin revocación en el servidor al hacer logout; aceptado en el
+  MVP.
+- La CI muestra una advertencia de deprecación de Node 20 en
+  `actions/checkout@v4` y `actions/setup-node@v4`; no afecta el resultado, pero
+  conviene actualizar las actions en una tarea de mantenimiento.
+- Siguiente tarea funcional: issue #6 (categorías y porcentajes), luego #5
+  (ingresos), #7 (gastos), #8 (cierre), #9 (dashboard), #2 (MCP) y #10
+  (documentación/demo).
