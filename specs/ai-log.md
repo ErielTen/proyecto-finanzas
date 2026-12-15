@@ -308,7 +308,7 @@ visibilidad del repositorio a pública y crear `develop` desde `main`.
 | Issue | #3 |
 | Agente | `codigo` (orquestador principal) |
 | Rama | `chore/3-base-proyecto` |
-| Commits | Commit de la rama y merge a `develop` |
+| Commits | `d434ca3` y commit de correcciones de revisión |
 | Estado | Terminado |
 
 ### Tarea
@@ -344,12 +344,23 @@ pruebas de humo y CI capaz de ejecutar lint, typecheck y pruebas.
   transitiva de herramientas de build.
 - La app usa `ssr: false` para simplificar la sesión por cookie en el MVP local.
 
+### Correcciones de revisión
+
+- Se corrigió el contrato de errores: `400 BAD_REQUEST`, `401 UNAUTHENTICATED`,
+  `401 INVALID_CREDENTIALS`, `422 VALIDATION_ERROR` y `details[].field`.
+- Se eliminó el helper `403 FORBIDDEN`; los recursos ajenos responderán `404`.
+- Se agregaron `PRAGMA synchronous = NORMAL`, `withTransaction` y
+  `withImmediateTransaction`.
+- `allocateIncome` valida rango individual de porcentajes y límite de monto.
+- Se removió el script `mcp` y los scripts de pruebas aún sin directorio; se
+  agregarán en sus issues correspondientes.
+- Se agregaron pruebas de dinero, fechas, transacciones y `synchronous`.
+
 ### Pruebas
 
 - `npm run lint`: sin errores.
 - `npm run typecheck`: sin errores.
-- `npm run test`: 1 archivo, 3 pruebas aprobadas (tablas, claves foráneas y
-  check de porcentaje).
+- `npm run test`: 3 archivos, 16 pruebas aprobadas.
 - `npm run build`: compilación de producción correcta.
 - `npm run db:migrate`: migración aplicada sobre `data/finanzas.db`.
 

@@ -14,16 +14,16 @@ export class AppError extends Error {
   }
 }
 
-export function badRequest(message: string, details?: unknown): AppError {
-  return new AppError('VALIDATION_ERROR', 400, message, details)
+export function badRequest(message = 'Solicitud inválida', details?: unknown): AppError {
+  return new AppError('BAD_REQUEST', 400, message, details)
 }
 
-export function unauthorized(message = 'Debes iniciar sesión'): AppError {
-  return new AppError('UNAUTHORIZED', 401, message)
+export function unauthenticated(message = 'Debes iniciar sesión'): AppError {
+  return new AppError('UNAUTHENTICATED', 401, message)
 }
 
-export function forbidden(message = 'No tienes permiso para esta acción'): AppError {
-  return new AppError('FORBIDDEN', 403, message)
+export function invalidCredentials(): AppError {
+  return new AppError('INVALID_CREDENTIALS', 401, 'Email o contraseña incorrectos')
 }
 
 export function notFound(message = 'Recurso no encontrado'): AppError {
@@ -34,9 +34,19 @@ export function conflict(code: string, message: string, details?: unknown): AppE
   return new AppError(code, 409, message, details)
 }
 
+export function unprocessable(code: string, message: string, details?: unknown): AppError {
+  return new AppError(code, 422, message, details)
+}
+
+export function unsupportedMediaType(
+  message = 'El contenido debe ser application/json',
+): AppError {
+  return new AppError('UNSUPPORTED_MEDIA_TYPE', 415, message)
+}
+
 function zodDetails(error: ZodError): unknown {
   return error.issues.map((issue) => ({
-    path: issue.path.join('.'),
+    field: issue.path.join('.'),
     message: issue.message,
   }))
 }
@@ -60,11 +70,11 @@ export async function apiHandler<T>(
     }
 
     if (error instanceof ZodError) {
-      setResponseStatus(event, 400)
+      setResponseStatus(event, 422)
       return {
         error: {
           code: 'VALIDATION_ERROR',
-          message: 'Datos inválidos',
+          message: 'Los datos enviados no son válidos',
           details: zodDetails(error),
         },
       }

@@ -19,6 +19,7 @@ export function getSqlite(): Database.Database {
     sqlite.pragma('foreign_keys = ON')
     sqlite.pragma('journal_mode = WAL')
     sqlite.pragma('busy_timeout = 5000')
+    sqlite.pragma('synchronous = NORMAL')
   }
 
   return sqlite
@@ -30,6 +31,14 @@ export function getDb(): BetterSQLite3Database<typeof schema> {
   }
 
   return db
+}
+
+export function withTransaction<T>(callback: () => T): T {
+  return getSqlite().transaction(callback)()
+}
+
+export function withImmediateTransaction<T>(callback: () => T): T {
+  return getSqlite().transaction(callback).immediate()
 }
 
 export function closeDatabase(): void {

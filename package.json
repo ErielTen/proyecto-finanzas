@@ -15,11 +15,8 @@
     "typecheck": "nuxt typecheck",
     "test": "vitest run",
     "test:unit": "vitest run tests/unit",
-    "test:api": "vitest run tests/api",
-    "test:mcp": "vitest run tests/mcp",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "tsx server/database/migrate.ts",
-    "mcp": "tsx mcp/server.ts"
+    "db:migrate": "tsx server/database/migrate.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

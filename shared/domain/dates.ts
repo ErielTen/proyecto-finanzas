@@ -1,6 +1,6 @@
 export const PANAMA_TIME_ZONE = 'America/Panama'
 
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
+const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
 const MONTH_PATTERN = /^\d{4}-\d{2}$/
 
 function partsInPanama(date: Date): Record<string, string> {

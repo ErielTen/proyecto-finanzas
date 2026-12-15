@@ -3,7 +3,12 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
-import { closeDatabase, getDb, getSqlite } from '../../server/utils/database'
+import {
+  closeDatabase,
+  getDb,
+  getSqlite,
+  withTransaction,
+} from '../../server/utils/database'
 
 const directory = mkdtempSync(join(tmpdir(), 'finanzas-base-'))
 
@@ -42,9 +47,28 @@ describe('base de datos', () => {
     ])
   })
 
-  it('activa las claves foráneas', () => {
-    const row = getSqlite().pragma('foreign_keys', { simple: true })
-    expect(row).toBe(1)
+  it('activa las claves foráneas y synchronous NORMAL', () => {
+    expect(getSqlite().pragma('foreign_keys', { simple: true })).toBe(1)
+    expect(getSqlite().pragma('synchronous', { simple: true })).toBe(1)
+  })
+
+  it('revierte una transacción fallida', () => {
+    const now = new Date().toISOString()
+    expect(() =>
+      withTransaction(() => {
+        getSqlite()
+          .prepare(
+            'INSERT INTO users (id, email, password_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+          )
+          .run('user-rollback', 'rollback@example.com', 'hash', now, now)
+        throw new Error('fallo simulado')
+      }),
+    ).toThrow('fallo simulado')
+
+    const row = getSqlite()
+      .prepare('SELECT COUNT(*) AS count FROM users WHERE id = ?')
+      .get('user-rollback') as { count: number }
+    expect(row.count).toBe(0)
   })
 
   it('rechaza porcentajes fuera de rango', () => {

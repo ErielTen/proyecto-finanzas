@@ -1,16 +1,30 @@
 export const BASIS_POINTS_TOTAL = 10_000
+export const MAX_AMOUNT_CENTS = 9_999_999_999
 
 export function sumCents(values: number[]): number {
   return values.reduce((total, value) => total + value, 0)
 }
 
 export function allocateIncome(amountCents: number, percentagesBp: number[]): number[] {
-  if (!Number.isSafeInteger(amountCents) || amountCents <= 0) {
-    throw new Error('El monto debe ser un entero positivo en centavos')
+  if (
+    !Number.isSafeInteger(amountCents) ||
+    amountCents <= 0 ||
+    amountCents > MAX_AMOUNT_CENTS
+  ) {
+    throw new Error('El monto debe ser un entero positivo dentro del rango permitido')
   }
 
   if (percentagesBp.length !== 3) {
     throw new Error('Se requieren exactamente tres porcentajes')
+  }
+
+  if (
+    percentagesBp.some(
+      (value) =>
+        !Number.isInteger(value) || value < 0 || value > BASIS_POINTS_TOTAL,
+    )
+  ) {
+    throw new Error('Cada porcentaje debe ser un entero entre 0 y 10000 puntos base')
   }
 
   const totalPercentage = percentagesBp.reduce((total, value) => total + value, 0)
@@ -42,9 +56,12 @@ export function allocateIncome(amountCents: number, percentagesBp: number[]): nu
 }
 
 export function formatUsd(cents: number): string {
-  return new Intl.NumberFormat('es-PA', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 2,
-  }).format(cents / 100)
+  const sign = cents < 0 ? '-' : ''
+  const absolute = Math.abs(cents)
+  const dollars = Math.trunc(absolute / 100)
+  const remainder = absolute % 100
+  const formattedDollars = new Intl.NumberFormat('es-PA', {
+    maximumFractionDigits: 0,
+  }).format(dollars)
+  return `${sign}$${formattedDollars}.${String(remainder).padStart(2, '0')}`
 }
