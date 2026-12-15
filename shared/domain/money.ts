@@ -63,5 +63,5 @@ export function formatUsd(cents: number): string {
   const formattedDollars = new Intl.NumberFormat('es-PA', {
     maximumFractionDigits: 0,
   }).format(dollars)
-  return `${sign}$${formattedDollars}.${String(remainder).padStart(2, '0')}`
+  return `${sign}USD\u00A0${formattedDollars}.${String(remainder).padStart(2, '0')}`
 }

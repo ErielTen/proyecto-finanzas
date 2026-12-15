@@ -308,7 +308,7 @@ visibilidad del repositorio a pública y crear `develop` desde `main`.
 | Issue | #3 |
 | Agente | `codigo` (orquestador principal) |
 | Rama | `chore/3-base-proyecto` |
-| Commits | `d434ca3` y commit de correcciones de revisión |
+| Commits | `d434ca3`, `f549b9a` y commit final de revisión |
 | Estado | Terminado |
 
 ### Tarea
@@ -327,7 +327,9 @@ pruebas de humo y CI capaz de ejecutar lint, typecheck y pruebas.
   `server/database/migrations/0000_first_dark_phoenix.sql`
 - `server/utils/database.ts`, `server/utils/errors.ts`
 - `shared/domain/dates.ts`, `shared/domain/money.ts`
-- `tests/unit/database.test.ts`
+- `tests/unit/database.test.ts`, `tests/unit/money.test.ts`,
+  `tests/unit/dates.test.ts`
+- `tests/api/errors.test.ts`, `tests/mcp/readonly.test.ts`
 
 ### Decisiones
 
@@ -352,15 +354,17 @@ pruebas de humo y CI capaz de ejecutar lint, typecheck y pruebas.
 - Se agregaron `PRAGMA synchronous = NORMAL`, `withTransaction` y
   `withImmediateTransaction`.
 - `allocateIncome` valida rango individual de porcentajes y límite de monto.
-- Se removió el script `mcp` y los scripts de pruebas aún sin directorio; se
-  agregarán en sus issues correspondientes.
-- Se agregaron pruebas de dinero, fechas, transacciones y `synchronous`.
+- Se removió el script `mcp` porque el servidor aún no existe; se restauraron
+  `test:api` y `test:mcp` con pruebas de humo reales en sus carpetas.
+- Se agregaron pruebas de dinero, fechas, transacciones, `synchronous`,
+  contrato de errores HTTP y SQLite de solo lectura.
+- Se agregó `FINANZAS_USER_ID` comentado en `.env.example`.
 
 ### Pruebas
 
 - `npm run lint`: sin errores.
 - `npm run typecheck`: sin errores.
-- `npm run test`: 3 archivos, 16 pruebas aprobadas.
+- `npm run test`: 5 archivos, 20 pruebas aprobadas.
 - `npm run build`: compilación de producción correcta.
 - `npm run db:migrate`: migración aplicada sobre `data/finanzas.db`.
 

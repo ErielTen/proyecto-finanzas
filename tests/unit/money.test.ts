@@ -47,7 +47,7 @@ describe('reparto de ingresos', () => {
 
 describe('formato de dinero', () => {
   it('formatea centavos sin usar flotantes', () => {
-    expect(formatUsd(123_456)).toBe('$1,234.56')
-    expect(formatUsd(-5)).toBe('-$0.05')
+    expect(formatUsd(123_456)).toBe('USD\u00A01,234.56')
+    expect(formatUsd(-5)).toBe('-USD\u00A00.05')
   })
 })
