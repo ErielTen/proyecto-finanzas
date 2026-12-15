@@ -9,30 +9,52 @@ versionado semántico cuando existan releases.
 ### Added
 
 - Gobernanza del proyecto en `AGENTS.md`: flujo issue > rama > commits > PR >
-  revisión > merge, autores de commits de agente, puertas de calidad y registro
-  obligatorio en `specs/ai-log.md`.
+  revisión > merge, ramas desde `develop`, merge commit, autores de commits de
+  agente, CI, puertas de calidad y registro obligatorio en `specs/ai-log.md`.
 - Seis subagentes de opencode en `.opencode/agents/`: `requisitos`, `diseno`,
   `codigo`, `pruebas`, `revisor` y `documentacion`.
-- Especificación de producto en `specs/outcome.md`: problema, alcance, historias,
-  decisiones y supuestos.
+- Skill `analisis-financiero` en `.opencode/skills/` para explicar el resumen
+  mensual con el MCP de solo lectura.
+- Especificación de producto en `specs/outcome.md`: problema, alcance MVP,
+  Versión 2, historias, decisiones y supuestos.
 - Reglas de negocio en `specs/business-rules.md`: reparto por mayor residuo,
-  sobregiro, arrastre firmado, deuda por categoría, cierres, reapertura y casos
-  límite.
-- Arquitectura en `specs/architecture.md`: capas, stack, flujos, seguridad,
-  pruebas, operación y ADR.
+  sobregiro, arrastre firmado, deuda por categoría, cierre manual, inmutabilidad,
+  IA de solo lectura y casos límite.
+- Arquitectura en `specs/architecture.md`: capas, stack, flujos, MCP, seguridad,
+  pruebas, CI, operación y ADR.
 - Contrato REST en `specs/api.md`: autenticación, categorías, ingresos, gastos,
-  meses, dashboard, errores y ejemplos.
+  meses, dashboard, MCP, errores y ejemplos.
 - Modelo de datos en `specs/data-model.md`: ERD, tablas, constraints, índices,
   invariantes, transacciones y migraciones.
-- Criterios de aceptación en `specs/acceptance-criteria.md` con matriz de
-  trazabilidad a reglas `BR-*`.
-- Registro inicial de tareas en `specs/ai-log.md` (`AI-001`).
-- README con alcance, stack, documentación, flujo y estado del proyecto.
+- Criterios de aceptación en `specs/acceptance-criteria.md` con criterios MVP,
+  Versión 2 y matriz de trazabilidad a reglas `BR-*`.
+- Workflow de GitHub Actions en `.github/workflows/ci.yml` para lint, typecheck y
+  pruebas cuando exista `package.json`.
+- Registro de tareas en `specs/ai-log.md` (`AI-001`, `AI-002` y `AI-003`).
+- README con alcance, stack, arquitectura, reglas, flujo, subagentes y variables
+  de entorno.
+
+### Changed
+
+- El MVP usa cierre **manual** con confirmación y orden cronológico; el cierre
+  automático pasó a Versión 2.
+- El mes cerrado es **inmutable** en el MVP; la reapertura, la cascada y los
+  cierres provisionales pasaron a Versión 2.
+- Cambiar porcentajes solo afecta **ingresos nuevos**; ya no recalcula ingresos
+  existentes ni meses abiertos.
+- El rate limit de login y `month_events` pasaron a Versión 2.
+- El flujo Git usa `develop` como integración, PR hacia `develop` y merge commit;
+  `main` solo la fusiona el usuario.
+- El repositorio pasa a ser público; se prohíben secretos y datos personales.
+- La IA se especifica como servidor MCP local `stdio` de solo lectura con la
+  herramienta `get_month_summary`.
 
 ### Notes
 
 - Fase 0: no hay código de aplicación, `package.json`, base de datos ni pruebas
   ejecutables.
-- No se creó commit ni repositorio remoto en esta tarea, por decisión del
-  usuario.
+- El commit inicial `b6f44bc` y el commit `5713352` usan la identidad Git del
+  usuario y ya están publicados en `main`.
+- La visibilidad del repositorio y el historial con correo personal requieren
+  una decisión antes de declarar el repositorio público.
 - Se conserva `specs/architecture-original.png` sin cambios.

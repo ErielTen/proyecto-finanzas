@@ -2,9 +2,9 @@
 
 | Campo | Valor |
 | --- | --- |
-| Versión | 1.0 |
+| Versión | 1.1 |
 | Fecha | 2026-12-15 |
-| Estado | Aprobado para implementación |
+| Estado | Aprobado para MVP; Versión 2 documentada |
 | Base | `/api` |
 | Formato | JSON UTF-8, `camelCase` |
 | Autenticación | JWT en cookie `finanzas_session` |
@@ -35,8 +35,8 @@
 - `code` es estable y en inglés; `message` es visible y en español.
 - El servidor es la autoridad de cálculo. El cliente no envía asignaciones,
   saldos, deuda ni resultados de cierre.
-- Antes de operaciones dependientes del mes se ejecuta el cierre automático de
-  meses anteriores con movimientos (BR-CIE-06).
+- El cierre es **manual**, con `confirm: true`, en orden cronológico. No hay
+  cierre automático en el MVP.
 - Las rutas autenticadas filtran por el usuario del JWT. Un recurso ajeno
   responde `404`, nunca `403`.
 
@@ -90,7 +90,9 @@ Errores: `409 EMAIL_ALREADY_EXISTS`, `422 VALIDATION_ERROR`.
 ```
 
 Respuesta `200`: mismo objeto `user` y cookie nueva.
-Errores: `401 INVALID_CREDENTIALS`, `429 RATE_LIMITED`.
+Errores: `401 INVALID_CREDENTIALS`, `422 VALIDATION_ERROR`.
+
+El rate limit es Versión 2 (`429 RATE_LIMITED`); no forma parte del MVP.
 
 ### POST `/api/auth/logout`
 
@@ -164,17 +166,16 @@ Respuesta `200`:
 ```json
 {
   "data": [ /* las 3 categorías actualizadas */ ],
-  "sumPercentageBp": 10000,
-  "recalculatedMonths": ["2026-12"]
+  "sumPercentageBp": 10000
 }
 ```
 
 Reglas:
 
 - La suma MUST ser `10000`; cada valor `0..10000`.
-- Se recalculan las asignaciones de los ingresos de todos los meses abiertos.
-- `recalculatedMonths` lista los meses afectados; puede ser `[]` si no hay
-  meses abiertos.
+- Los ingresos existentes **no se recalculan**: conservan sus asignaciones y
+  porcentajes guardados.
+- Los ingresos nuevos usan los porcentajes vigentes.
 - Errores: `422 PERCENTAGES_SUM_INVALID`, `422 VALIDATION_ERROR`,
   `409 CATEGORY_NAME_ALREADY_EXISTS`, `404 NOT_FOUND` si un ID no pertenece al
   usuario.
@@ -233,9 +234,13 @@ Respuesta `200`: el ingreso con `allocations`. Ajeno o inexistente: `404`.
 
 ### PATCH `/api/incomes/:id`
 
-Campos opcionales: `amountCents`, `occurredOn`, `description`. Si cambia el monto
-o la fecha, se recalculan las asignaciones. Si la fecha cambia de mes, el ingreso
-se mueve solo si el mes destino está abierto; si no, `409 MONTH_CLOSED`.
+Campos opcionales: `amountCents`, `occurredOn`, `description`.
+
+- Si cambia el monto, se recalculan las asignaciones con los porcentajes
+  guardados en ese ingreso, no con los porcentajes actuales.
+- Si cambia la fecha a otro mes abierto, el ingreso se mueve y conserva sus
+  asignaciones.
+- Si la fecha cambia a un mes cerrado, `409 MONTH_CLOSED`.
 
 Respuesta `200`: ingreso actualizado.
 
@@ -300,7 +305,7 @@ Mover de categoría recalcula ambos disponibles. Solo mes abierto.
 
 Respuesta `204`. Solo mes abierto.
 
-## 6. Meses, cierre y reapertura
+## 6. Meses y cierre
 
 ### GET `/api/months?limit=12`
 
@@ -313,7 +318,6 @@ Devuelve los últimos meses con cierre o movimientos, más el mes en curso.
     {
       "month": "2026-12",
       "status": "open",
-      "isProvisional": false,
       "closedAt": null,
       "debtCents": 10000,
       "surplusCents": 20000
@@ -321,7 +325,6 @@ Devuelve los últimos meses con cierre o movimientos, más el mes en curso.
     {
       "month": "2026-11",
       "status": "closed",
-      "isProvisional": false,
       "closedAt": "2026-12-01T05:00:00.000Z",
       "debtCents": 0,
       "surplusCents": 35000
@@ -330,8 +333,7 @@ Devuelve los últimos meses con cierre o movimientos, más el mes en curso.
 }
 ```
 
-`status`: `open` | `closed` | `closed_provisional`. `isProvisional` es `true`
-cuando el mes depende de un mes anterior abierto (cerrado o abierto).
+`status`: `open` | `closed`. No hay estados provisionales en el MVP.
 
 ### GET `/api/months/:month`
 
@@ -339,18 +341,16 @@ cuando el mes depende de un mes anterior abierto (cerrado o abierto).
 {
   "month": "2026-12",
   "status": "open",
-  "isProvisional": false,
   "canClose": true,
-  "canReopen": false,
   "closure": null
 }
 ```
 
-`canClose` es `true` si el mes está abierto y no hay un mes anterior relevante
-reabierto pendiente; `canReopen` es `true` solo si el mes está cerrado. Un cierre
-provisional sigue siendo reabrible. Si existe un cierre activo o histórico,
-`closure` incluye `closedAt`, `reopenedAt` y los saldos por categoría; si el mes
-nunca se cerró, es `null`. Un mes futuro responde `422 FUTURE_MONTH`.
+- `canClose` es `true` si el mes está abierto, no es futuro y no hay un mes
+  anterior con movimientos sin cierre.
+- Si existe un cierre, `closure` incluye `closedAt` y los saldos por categoría;
+  si el mes nunca se cerró, es `null`.
+- Un mes futuro responde `422 FUTURE_MONTH`.
 
 ### POST `/api/months/:month/close`
 
@@ -358,15 +358,13 @@ nunca se cerró, es `null`. Un mes futuro responde `422 FUTURE_MONTH`.
 { "confirm": true }
 ```
 
+- `confirm: true` es obligatorio en todos los cierres.
 - Cierra el mes y calcula `carry_in + assigned - spent` por categoría.
 - Es idempotente: si ya está cerrado, devuelve `200` con el cierre existente.
-- `confirm: true` es obligatorio para cerrar anticipadamente el mes en curso y
-  para cerrar un mes reabierto; en otros casos es opcional.
-- Cierra automáticamente meses anteriores con movimientos que estén abiertos y
-  no hayan sido reabiertos manualmente; se detiene ante un mes reabierto abierto.
-- Si un mes anterior reabierto sigue abierto, responde `409 MONTH_STATE_CONFLICT`;
-  primero se cierra ese mes.
-- Recalcula en cascada los cierres posteriores.
+- No cierra automáticamente meses anteriores ni recalcula cierres posteriores.
+- Si existe un mes anterior con movimientos sin cierre, responde
+  `409 MONTH_STATE_CONFLICT`; primero se cierra ese mes.
+- Después del cierre, el mes es inmutable.
 
 Respuesta `200`:
 
@@ -394,51 +392,32 @@ Respuesta `200`:
     "availableCents": 20000,
     "debtCents": 20000,
     "surplusCents": 40000
-  },
-  "recalculatedClosures": []
+  }
 }
 ```
 
 El ejemplo muestra solo la primera categoría; la respuesta real incluye las
-tres. Errores: `409 MONTH_STATE_CONFLICT`, `422 CONFIRMATION_REQUIRED`,
-`422 FUTURE_MONTH`.
+tres. `percentageBp` es el porcentaje vigente al cerrar y es informativo; las
+asignaciones reales están en `income_allocations`. Errores:
+`409 MONTH_STATE_CONFLICT`, `422 CONFIRMATION_REQUIRED`, `422 FUTURE_MONTH`.
 
-### POST `/api/months/:month/reopen`
+### POST `/api/months/:month/reopen` (Versión 2)
 
-```json
-{ "confirm": true, "reason": "Corregir gasto duplicado" }
-```
-
-- Solo meses cerrados, no futuros.
-- `confirm: true` obligatorio; `reason` opcional, máximo 200.
-- El mes queda abierto; su cierre se marca `reopened`.
-- Los cierres posteriores se recalculan y quedan `provisional`.
-
-Respuesta `200`:
-
-```json
-{
-  "month": "2026-12",
-  "status": "open",
-  "recalculatedClosures": ["2027-01", "2027-02"]
-}
-```
-
-Errores: `409 MONTH_NOT_CLOSED`, `422 CONFIRMATION_REQUIRED`,
-`422 FUTURE_MONTH`.
+No existe en el MVP. Ver sección 13.
 
 ## 7. Dashboard
 
 ### GET `/api/dashboard?month=YYYY-MM`
 
 `month` opcional; por defecto, el mes en curso. Mes cerrado: lee el cierre. Mes
-abierto: calcula en vivo. Mes futuro: `422 FUTURE_MONTH`.
+abierto: calcula en vivo con el arrastre del último cierre. Mes futuro:
+`422 FUTURE_MONTH`. Si hay un mes anterior con movimientos sin cierre:
+`409 MONTH_STATE_CONFLICT`.
 
 ```json
 {
   "month": "2026-12",
   "status": "open",
-  "isProvisional": false,
   "currency": "USD",
   "categories": [
     {
@@ -487,9 +466,7 @@ abierto: calcula en vivo. Mes futuro: `422 FUTURE_MONTH`.
 ```
 
 `debtCents = max(0, -availableCents)`. Los totales son informativos y no netean
-categorías. `isProvisional` es `true` si el mes está cerrado y depende de un mes
-anterior abierto, o si es un mes abierto cuyo arrastre proviene de un mes
-anterior abierto.
+categorías. No hay `isProvisional` en el MVP.
 
 ## 8. Códigos de estado y errores
 
@@ -502,16 +479,16 @@ anterior abierto.
 | 409 | `EMAIL_ALREADY_EXISTS` | Registro con email existente |
 | 409 | `CATEGORY_NAME_ALREADY_EXISTS` | Nombre de categoría duplicado en el usuario |
 | 409 | `MONTH_CLOSED` | Movimiento en mes cerrado |
-| 409 | `MONTH_NOT_CLOSED` | Reapertura de mes abierto |
-| 409 | `MONTH_STATE_CONFLICT` | Conflicto de cierre/reapertura concurrente |
+| 409 | `MONTH_STATE_CONFLICT` | Meses anteriores con movimientos sin cierre |
 | 415 | `UNSUPPORTED_MEDIA_TYPE` | Escritura sin `application/json` |
 | 422 | `VALIDATION_ERROR` | Campo inválido; incluye `details` |
 | 422 | `PERCENTAGES_SUM_INVALID` | Porcentajes distintos de 100.00% |
-| 422 | `CONFIRMATION_REQUIRED` | Cierre anticipado/reapertura sin `confirm` |
+| 422 | `CONFIRMATION_REQUIRED` | Cierre sin `confirm: true` |
 | 422 | `FUTURE_DATE` | Fecha de movimiento futura |
 | 422 | `FUTURE_MONTH` | Mes futuro en dashboard/cierre |
-| 429 | `RATE_LIMITED` | Demasiados intentos de login |
 | 500 | `INTERNAL_ERROR` | Fallo inesperado; sin detalles internos |
+
+`MONTH_NOT_CLOSED` y `429 RATE_LIMITED` son Versión 2.
 
 ## 9. Validaciones
 
@@ -525,14 +502,14 @@ anterior abierto.
 | `occurredOn` | `YYYY-MM-DD` válida, no futura en `America/Panama` |
 | `month` | `YYYY-MM` válido, no futuro donde aplique |
 | `description` | Máximo 160, recortada |
-| `reason` | Máximo 200, recortada |
 | `limit` | Entero `1..24` |
+
+`reason` y el rate limit son Versión 2.
 
 ## 10. Idempotencia y concurrencia
 
 - `POST /api/months/:month/close` es idempotente por usuario-mes.
-- `POST /api/months/:month/reopen` no es idempotente: reabrir un mes abierto
-  responde `409 MONTH_NOT_CLOSED`.
+- No hay endpoint de reapertura en el MVP.
 - Ingresos y gastos no usan `Idempotency-Key` en el MVP; la UI deshabilita el
   botón mientras la petición está en curso. Un doble POST puede duplicar el
   movimiento y el usuario debe eliminarlo.
@@ -567,14 +544,98 @@ curl -i -b cookies.txt -H "Content-Type: application/json" \
   -d '{"categoryId":"<id1>","amountCents":160000,"occurredOn":"2026-12-05","description":"Alquiler"}' \
   http://localhost:3000/api/expenses
 
-# Dashboard y cierre
+# Dashboard y cierre manual
 curl -b cookies.txt http://localhost:3000/api/dashboard
 curl -i -b cookies.txt -H "Content-Type: application/json" \
   -d '{"confirm":true}' -X POST \
   http://localhost:3000/api/months/2026-12/close
 ```
 
-## 12. Trazabilidad
+## 12. Servidor MCP de solo lectura (IA)
+
+El MVP incluye un servidor MCP local, separado de la API REST, que expone el
+resumen mensual a un cliente de IA. No es un endpoint HTTP.
+
+| Atributo | Valor |
+| --- | --- |
+| Nombre | `finanzas` |
+| Transporte | `stdio` |
+| Alcance | Local, un usuario por proceso |
+| Usuario | Variable `FINANZAS_USER_ID` (UUID) |
+| Base | `DATABASE_PATH`, abierta en modo `readonly` |
+| Herramientas | Solo `get_month_summary` |
+
+### Herramienta `get_month_summary`
+
+Entrada:
+
+```json
+{ "month": "2026-12" }
+```
+
+`month` es opcional; por defecto, el mes en curso. Salida: el mismo objeto que
+`GET /api/dashboard`, con `currency`, `status`, categorías y totales. No incluye
+email, tokens, ruta de la base ni datos de otros usuarios.
+
+Errores:
+
+| Código | Cuándo |
+| --- | --- |
+| `USER_NOT_CONFIGURED` | Falta `FINANZAS_USER_ID` o no es un UUID |
+| `INVALID_MONTH` | Formato de mes inválido |
+| `FUTURE_MONTH` | Mes futuro |
+| `MONTH_STATE_CONFLICT` | Mes anterior con movimientos sin cierre |
+| `INTERNAL_ERROR` | Fallo inesperado, sin detalles internos |
+
+Reglas:
+
+- Solo lectura: no hay `create`, `update`, `delete`, SQL libre ni cambios de
+  configuración.
+- La herramienta no acepta `user_id`; el alcance viene del proceso.
+- El servidor no escribe logs con montos, email, tokens ni secretos.
+- La skill `.opencode/skills/analisis-financiero/` usa esta herramienta y no
+  sustituye sus cifras por estimaciones.
+
+## 13. Versión 2 (fuera del MVP)
+
+No se implementa sin issue, migración y pruebas propias.
+
+### POST `/api/months/:month/reopen`
+
+```json
+{ "confirm": true, "reason": "Corregir gasto duplicado" }
+```
+
+- Solo meses cerrados, no futuros.
+- `confirm: true` obligatorio; `reason` opcional, máximo 200.
+- El mes queda abierto; su cierre se marca `reopened`.
+- Los cierres posteriores se recalculan y quedan `provisional`.
+
+Respuesta `200`:
+
+```json
+{
+  "month": "2026-12",
+  "status": "open",
+  "recalculatedClosures": ["2027-01", "2027-02"]
+}
+```
+
+Errores: `409 MONTH_NOT_CLOSED`, `422 CONFIRMATION_REQUIRED`,
+`422 FUTURE_MONTH`.
+
+### Campos y errores futuros
+
+- `GET /api/months` y `GET /api/months/:month` agregan `isProvisional`,
+  `canReopen`, `reopenedAt` y estados `closed_provisional`.
+- `GET /api/dashboard` agrega `isProvisional`.
+- El cierre automático de meses anteriores se ejecuta en el borde de la API.
+- El login agrega `429 RATE_LIMITED` con rate limit por IP y email.
+- El cierre agrega `recalculatedClosures` y recálculo en cascada.
+
+## 14. Trazabilidad
+
+### MVP
 
 | Endpoint | Reglas | Criterios |
 | --- | --- | --- |
@@ -582,5 +643,15 @@ curl -i -b cookies.txt -H "Content-Type: application/json" \
 | `/api/categories` | BR-CAT-01..07 | AC-CAT-01..07 |
 | `/api/incomes` | BR-INC-01..07 | AC-INC-01..07 |
 | `/api/expenses` | BR-GAS-01..05 | AC-GAS-01..05 |
-| `/api/months/*` | BR-CIE-01..07, BR-REA-01..06 | AC-CIE-*, AC-REA-* |
-| `/api/dashboard` | BR-DIS-01..03, BR-DEU-01..05 | AC-DASH-*, AC-DEU-* |
+| `/api/months/*` | BR-CIE-01..05, BR-DIS-01..04 | AC-CIE-01..06, AC-DASH-01..06 |
+| `/api/dashboard` | BR-DIS-01..04, BR-DEU-01..05 | AC-DASH-01..06, AC-DEU-01..05 |
+| MCP `get_month_summary` | BR-IA-01..06 | AC-IA-01..05 |
+
+### Versión 2
+
+| Endpoint | Reglas | Criterios |
+| --- | --- | --- |
+| `/api/months/:month/reopen` | BR-REA-01..06 | AC-REA-01..07 |
+| Cierre automático | BR-CIE-06..07 | AC-V2-CIE-01..02 |
+| Dashboard provisional | BR-DIS-05 | AC-V2-DASH-01..02 |
+| Login rate limit | BR-SEC-01 | AC-V2-SEC-01 |

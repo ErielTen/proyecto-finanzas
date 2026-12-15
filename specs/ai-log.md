@@ -156,3 +156,88 @@ con la identidad Git del usuario, crear el repositorio privado
 - Configurar CI, `package.json` y scripts de calidad en la fase 1.
 - Evaluar protección de rama y revisión obligatoria en GitHub.
 - No hay issue de GitHub porque esta tarea es el bootstrap del repositorio.
+
+---
+
+## AI-003 — Ajuste de alcance: MVP, Versión 2, IA, CI y flujo Git
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-15 |
+| Issue | #1 (docs) y #2 (IA) |
+| Agente | Orquestador principal con decisiones del usuario |
+| Rama | `main`; pendiente crear `docs/1-ajuste-specs` |
+| Commits | `pendiente` |
+| Estado | En progreso |
+
+### Tarea
+
+Corregir las specs y la gobernanza antes de programar: mover reapertura,
+cascada, cierres provisionales, cierre automático, `month_events` y rate limit a
+Versión 2; dejar el MVP con cierre manual, confirmación y orden cronológico;
+hacer que los porcentajes solo afecten ingresos nuevos; especificar la IA de
+solo lectura; agregar CI; cambiar el flujo Git a `develop`; documentar el repo
+público y registrar contradicciones.
+
+### Archivos
+
+- `specs/business-rules.md` (v1.1)
+- `specs/data-model.md` (v1.1)
+- `specs/api.md` (v1.1)
+- `specs/architecture.md` (v1.1)
+- `specs/outcome.md` (v1.1)
+- `specs/acceptance-criteria.md` (v1.1)
+- `AGENTS.md`
+- `README.md`
+- `CHANGELOG.md`
+- `.opencode/agents/*.md` (los seis)
+- `.opencode/skills/analisis-financiero/SKILL.md`
+- `.github/workflows/ci.yml`
+- `specs/ai-log.md` (esta entrada)
+
+### Decisiones
+
+- El MVP cierra siempre manualmente con `confirm: true`, en orden cronológico y
+  sin reapertura; el mes cerrado es inmutable.
+- Antes de dashboard o cierre, un mes anterior con movimientos sin cierre
+  bloquea con `409 MONTH_STATE_CONFLICT`.
+- El arrastre del MVP viene del último cierre anterior; no se usa saldo en vivo
+  de un mes abierto.
+- Cambiar porcentajes no recalcula ingresos existentes; solo afecta ingresos
+  nuevos. Editar el monto de un ingreso usa sus porcentajes guardados.
+- La IA usa un MCP local `stdio`, SQLite `readonly`, usuario por
+  `FINANZAS_USER_ID` y solo `get_month_summary`.
+- CI ejecuta lint, typecheck y pruebas en cada PR; sin `package.json` informa y
+  no ejecuta la calidad.
+- Las ramas salen de `develop`, los PR van a `develop`, el merge es merge commit
+  y `main` solo la fusiona el usuario.
+- El repositorio debe ser público; se prohíben secretos y datos personales.
+
+### Pruebas
+
+- Todavía no hay código ejecutable ni suite de pruebas.
+- `git diff --check`: sin errores de espacios.
+- 75 encabezados `AC-*` y 63 encabezados `BR-*`, sin IDs duplicados.
+- Todos los enlaces relativos Markdown a `.md`/`.png` resuelven.
+- Revisión manual de consistencia entre reglas, criterios, API, modelo,
+  arquitectura, README, agentes, skill y CI.
+
+### Riesgos y pendientes
+
+- **Contradicción de visibilidad:** el repositorio se creó privado (`AI-002`) y
+  el usuario ahora exige repo público. Falta cambiar la visibilidad.
+- **Dato personal en historial:** los commits iniciales usan el correo del
+  usuario. Un repo público lo expondría; falta decidir si se reescribe la
+  historia o se acepta.
+- **Rama ausente:** `develop` todavía no existe; hay que crearla desde `main`.
+- **Trabajo sin rama:** los cambios de esta tarea están en `main` sin commit;
+  deben moverse a una rama `docs/1-...` antes de commitear.
+- **CI no ejecutable:** sin `package.json`, el workflow solo informa; no puede
+  validar lint, tipos ni pruebas.
+- **Supuestos nuevos:** el bloqueo por meses anteriores pendientes y el
+  transporte `stdio` del MCP son decisiones de diseño que el usuario debe
+  confirmar si esperaba otro comportamiento.
+- **Auditoría:** al quitar `month_events` del MVP, los cierres no tienen eventos
+  de auditoría; la trazabilidad queda en el cierre y los logs.
+- **Historial:** `AI-001` (D-04, D-05, D-07, D-13, D-15) y `AI-002` (repo
+  privado) quedan supersedidos por esta entrada; no se reescriben.

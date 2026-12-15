@@ -2,9 +2,9 @@
 
 | Campo | Valor |
 | --- | --- |
-| Versión | 1.0 |
+| Versión | 1.1 |
 | Fecha | 2026-12-15 |
-| Estado | Aprobado |
+| Estado | Aprobado: MVP y Versión 2 |
 | Autor | Bootstrap (orquestador) |
 | Moneda | USD (`es-PA`) |
 | Zona horaria | `America/Panama` |
@@ -16,12 +16,15 @@
   (`amountCents`). No se usan flotantes para dinero.
 - Todos los porcentajes se guardan en **puntos base enteros**
   (`percentageBp`): `10000` = `100.00%`; `1` = `0.01%`.
-- Los meses usan `YYYY-MM`; las fechas de negocio, `YYYY-MM-DD`; los timestamps
-  de auditoría, ISO 8601 UTC.
+- Los meses usan `YYYY-MM`; las fechas de negocio, `YYYY-MM-DD`; los timestamps,
+  ISO 8601 UTC.
 - `u` = usuario, `m` = mes (`YYYY-MM`), `c` = categoría.
-- Un mes es **abierto** si no tiene un cierre activo. Es **cerrado** si lo tiene.
-  Un cierre **provisional** sigue cerrado, pero puede cambiar si un mes anterior
-  se reabre o se modifica.
+- Un mes es **abierto** si no tiene cierre. Es **cerrado** si lo tiene. En el MVP
+  un mes cerrado es **inmutable**: no se reabre ni se modifica.
+- La reapertura, la cascada, los cierres provisionales, el cierre automático y
+  la tabla `month_events` son **Versión 2**. No forman parte del MVP.
+- El **MVP** es lo que se implementa primero; la **Versión 2** es backlog
+  aprobado en specs, pero requiere issue, migración y pruebas propias.
 
 ## 1. Categorías y porcentajes
 
@@ -58,16 +61,15 @@ antes de registrar ingresos, pero puede usarlas de inmediato.
 Al guardar una configuración válida:
 
 1. Se actualizan los porcentajes actuales del usuario.
-2. Se recalculan las asignaciones de **todos los ingresos de todos los meses
-   abiertos** del usuario con los nuevos porcentajes.
-3. Las asignaciones de los meses cerrados (incluidos los provisionales) no
-   cambian; sus cierres solo pueden recalcularse por arrastre (BR-REA-04).
-4. Los meses futuros usarán los porcentajes vigentes al registrar cada ingreso.
-5. Si un mes abierto tiene cierres posteriores, estos se recalculan
-   provisionalmente después del cambio.
-6. Si no hay meses abiertos, el cambio solo aplica a ingresos futuros.
+2. Los ingresos existentes **no se recalculan**: conservan sus asignaciones y
+   los porcentajes guardados con cada ingreso.
+3. Los ingresos nuevos usan los porcentajes vigentes al registrarse.
+4. Los meses cerrados no cambian.
+5. La operación MUST ser atómica y MUST validar la suma antes de escribir.
 
-La operación MUST ser atómica y MUST validar la suma antes de escribir.
+Cambiar porcentajes nunca reescribe el pasado. Para aplicar porcentajes nuevos a
+un ingreso existente, el usuario debe eliminarlo y volver a registrarlo mientras
+el mes esté abierto.
 
 ### BR-CAT-07 — Sin categorías ajenas
 
@@ -120,12 +122,13 @@ asignaciones aunque los porcentajes actuales cambien.
 
 Mientras el mes está abierto:
 
-- Editar el monto o la fecha MUST recalcular las asignaciones y reasignar el mes
-  si la fecha cambia.
-- Cambiar la fecha a un mes cerrado MUST rechazarse.
+- Editar el monto MUST recalcular las asignaciones usando los porcentajes
+  guardados en ese ingreso, no los porcentajes actuales del usuario.
+- Cambiar la fecha a otro mes abierto MUST reasignar el ingreso; las
+  asignaciones se conservan.
+- Cambiar la fecha a un mes cerrado MUST rechazarse con `409 MONTH_CLOSED`.
 - Eliminar un ingreso MUST eliminar sus asignaciones y actualizar el disponible.
-- Si el mes tiene cierres posteriores, estos se recalculan provisionalmente
-  (BR-REA-04).
+- No hay recálculo de meses posteriores en el MVP.
 
 ### BR-INC-07 — Varios ingresos
 
@@ -160,8 +163,8 @@ consume el disponible de las demás.
 
 Mientras el mes está abierto se puede editar el monto, la categoría, la fecha o
 la descripción, y se puede eliminar el gasto. Mover un gasto a otra categoría
-del mismo usuario MUST recalcular ambos disponibles. Si el mes tiene cierres
-posteriores, se recalculan provisionalmente.
+del mismo usuario MUST recalcular ambos disponibles. No hay recálculo de meses
+posteriores en el MVP.
 
 ## 4. Disponible
 
@@ -172,21 +175,18 @@ Para un usuario `u`, mes `m` y categoría `c`:
 ```
 asignado(u,m,c)  = suma de asignaciones de ingresos de m en c
 gastado(u,m,c)   = suma de gastos de m en c
-arrastre(u,m,c)  = saldo del mes relevante anterior a m
+arrastre(u,m,c)  = saldo del último cierre anterior a m
 disponible(u,m,c)= arrastre(u,m,c) + asignado(u,m,c) - gastado(u,m,c)
 ```
 
-- El **mes relevante anterior** es el mes más reciente `< m` que tenga al menos
-  un ingreso, un gasto o un cierre (activo o reabierto). Los meses vacíos se
-  ignoran.
-- Si el mes relevante anterior está cerrado (`status = closed`), su saldo es el
-  `closing_balance_cents` guardado, aunque el cierre sea provisional.
-- Si el mes relevante anterior está abierto, su saldo se calcula en vivo con
-  esta misma fórmula, de forma recursiva.
-- Si no existe mes relevante anterior, `arrastre = 0`.
+- El **último cierre anterior** es el cierre con el `year_month` más reciente
+  menor que `m`, aunque entre ambos haya meses sin movimientos.
+- Si no existe cierre anterior, `arrastre = 0` para las tres categorías.
 - `arrastre` es un valor **firmado**: positivo es sobrante; negativo es deuda.
-- Un mes abierto intermedio no se salta: su saldo en vivo alimenta al mes
-  siguiente (BR-DEU-04).
+- No se usa el saldo en vivo de un mes abierto como arrastre en el MVP. Eso es
+  Versión 2 (BR-DIS-05).
+- Un mes anterior con movimientos y sin cierre bloquea el dashboard y el cierre
+  de `m` (BR-DIS-04).
 
 ### BR-DIS-02 — Disponible de un mes cerrado
 
@@ -209,13 +209,21 @@ total_sobrante  = Σ max(0,  disponible(u,m,c))
 `total_disponible` es la suma algebraica y puede ser negativa. `total_deuda` y
 `total_sobrante` NO se netean entre categorías.
 
+### BR-DIS-04 — Meses anteriores pendientes
+
+Antes de mostrar el dashboard de `m` o de cerrar `m`, todos los meses anteriores
+con al menos un ingreso o gasto MUST estar cerrados. Si alguno está abierto, la
+API responde `409 MONTH_STATE_CONFLICT` y no muestra un arrastre incompleto.
+
+Los meses anteriores sin movimientos no requieren cierre y no bloquean.
+
 ## 5. Cierre de mes
 
 ### BR-CIE-01 — Mes cerrable
 
-Se puede cerrar un mes si está abierto y no es futuro. Un mes con movimientos o
-sin ellos puede cerrarse manualmente; el cierre automático solo considera meses
-con movimientos.
+Se puede cerrar un mes si está abierto y no es futuro. El cierre es **manual** y
+exige `confirm: true` en todos los casos. Un mes con movimientos o sin ellos
+puede cerrarse manualmente.
 
 ### BR-CIE-02 — Cálculo
 
@@ -230,46 +238,32 @@ debt       = max(0, -closing)
 surplus    = max(0,  closing)
 ```
 
-Se guarda `carry_in`, `assigned`, `spent`, `closing` y el porcentaje usado. El
+Se guarda `carry_in`, `assigned`, `spent`, `closing` y el porcentaje vigente de
+la categoría al cierre, solo como referencia informativa. Ese porcentaje no se
+usa para recalcular el cierre; las asignaciones reales viven en cada ingreso. El
 cierre MUST ser atómico: o se guardan las tres categorías, o ninguna.
 
 ### BR-CIE-03 — Orden cronológico
 
-Antes de cerrar `m`, todos los meses anteriores relevantes (con movimientos o
-cierre) MUST estar cerrados. Si alguno está abierto, tiene movimientos y no fue
-reabierto manualmente, el sistema lo cierra automáticamente en orden antes de
-cerrar `m`. Un mes reabierto manualmente requiere cierre explícito
-(BR-REA-01). Si al intentar cerrar `m` queda algún mes anterior relevante
-abierto porque fue reabierto y no se cerró, el cierre MUST rechazarse con
-`409 MONTH_STATE_CONFLICT`; primero se cierra el mes reabierto.
+Antes de cerrar `m`, todos los meses anteriores con movimientos MUST estar
+cerrados. Si alguno está abierto, el cierre MUST rechazarse con
+`409 MONTH_STATE_CONFLICT`; no existe cierre automático en el MVP. Primero se
+cierra el mes pendiente más antiguo.
 
 ### BR-CIE-04 — Idempotencia
 
 Cerrar un mes ya cerrado MUST devolver el cierre existente sin crear otro ni
-alterar saldos. Un usuario-mes tiene como máximo un cierre activo.
+alterar saldos. Un usuario-mes tiene como máximo un cierre.
 
-### BR-CIE-05 — Cierre anticipado
+### BR-CIE-05 — Mes cerrado inmutable
+
+Después del cierre, el mes es inmutable: no se pueden crear, editar ni eliminar
+ingresos o gastos con fecha en ese mes; la API responde `409 MONTH_CLOSED`. No se
+puede borrar ni modificar el cierre. En el MVP no hay reapertura.
 
 El usuario puede cerrar el mes en curso antes de que termine, con confirmación
-explícita. Después del cierre, el mes es inmutable: nuevos ingresos o gastos con
-fecha en ese mes se rechazan hasta reabrirlo. El resto del mes calendario queda
-sin movimientos nuevos.
-
-### BR-CIE-06 — Cierre automático
-
-Al acceder a un mes nuevo (dashboard, lista de meses, ingresos, gastos o cierre),
-el sistema MUST cerrar en orden los meses anteriores al mes en curso que tengan
-movimientos y estén abiertos, siempre que no hayan sido reabiertos manualmente.
-El proceso se detiene si encuentra un mes relevante abierto por reapertura y no
-cierra meses posteriores hasta que ese mes se cierre. El cierre automático no
-crea cierres de meses vacíos y es idempotente.
-
-### BR-CIE-07 — Cierres posteriores
-
-Al cerrar `m`, los cierres posteriores existentes MUST recalcularse en cascada
-con el nuevo saldo de `m`, conservando su estado cerrado. Mientras `m` esté
-abierto y tenga cierres posteriores, estos se marcan como `provisional` y se
-recalculan ante cada cambio en `m`.
+explícita. Después del cierre, el resto del mes calendario queda sin movimientos
+nuevos.
 
 ## 6. Arrastre y deuda
 
@@ -298,55 +292,16 @@ se reduce.
 ### BR-DEU-04 — Meses sin cierre
 
 Si un mes no tiene movimientos ni cierre, no es obligatorio cerrarlo. El
-siguiente mes relevante usa el saldo del último mes relevante anterior. Si ese
-mes está cerrado, usa su cierre; si está abierto, usa su saldo en vivo. Esto
-evita cierres vacíos y conserva la deuda y el sobrante.
+siguiente mes usa el saldo del último cierre anterior. No se usan saldos en vivo
+de meses abiertos como arrastre en el MVP. Esto evita cierres vacíos y conserva
+la deuda y el sobrante.
 
 ### BR-DEU-05 — Sin neteo
 
 Una deuda en una categoría NUNCA se resta del sobrante de otra. Los totales del
 dashboard son informativos y no alteran los saldos por categoría.
 
-## 7. Reapertura y recálculo
-
-### BR-REA-01 — Reapertura explícita
-
-Solo se puede reabrir un mes cerrado, no futuro, con confirmación explícita. El
-mes pasa a abierto; su cierre anterior queda registrado como `reopened` y se
-conservan los eventos de auditoría.
-
-### BR-REA-02 — Efecto en meses posteriores
-
-Al reabrir `m`, los cierres posteriores existentes MUST recalcularse
-automáticamente con el saldo actual de `m` y marcarse como `provisional`. No se
-borran ni se reabren. Al volver a cerrar `m`, se recalculan de nuevo y quedan
-definitivos.
-
-### BR-REA-03 — Datos del mes reabierto
-
-La reapertura NO recalcula por sí sola las asignaciones de los ingresos. Se
-conservan las asignaciones guardadas. Si el usuario guarda nuevos porcentajes
-mientras el mes está abierto, se recalculan sus ingresos (BR-CAT-06).
-
-### BR-REA-04 — Cambios en mes abierto con cierres posteriores
-
-Cualquier alta, edición o eliminación de ingreso o gasto en un mes abierto que
-tenga cierres posteriores MUST disparar el recálculo provisional de esos cierres.
-Un mes abierto cuyo arrastre provenga de un mes anterior abierto también se marca
-`provisional`. El dashboard debe mostrar `provisional: true` en ambos casos.
-
-### BR-REA-05 — Meses cerrados inmutables
-
-Sin reapertura, no se pueden crear, editar ni eliminar ingresos o gastos en un
-mes cerrado. La API responde `409 MONTH_CLOSED`.
-
-### BR-REA-06 — Varios meses abiertos
-
-Pueden coexistir varios meses abiertos (por ejemplo, el mes en curso y un mes
-antiguo reabierto). Los cambios de porcentajes afectan a todos los abiertos. El
-cierre de un mes reabierto recalcula la cadena posterior.
-
-## 8. Meses, fechas y zona horaria
+## 7. Meses, fechas y zona horaria
 
 ### BR-MES-01 — Zona horaria
 
@@ -363,12 +318,13 @@ La fecha de hoy la determina el servidor.
 Meses `YYYY-MM`, fechas `YYYY-MM-DD`, timestamps ISO 8601 UTC. No se aceptan
 formatos ambiguos ni fechas inexistentes (por ejemplo, `2026-02-30`).
 
-### BR-MES-04 — Cierre automático y mes actual
+### BR-MES-04 — Sin cierre automático
 
-El mes en curso no se cierra automáticamente por el simple paso del tiempo;
-solo se cierra al acceder a un mes posterior o por acción manual.
+El mes en curso no se cierra automáticamente por el paso del tiempo ni por
+acceder a otro mes. Solo se cierra con la acción manual de cierre del usuario.
+El cierre automático es Versión 2 (BR-CIE-06).
 
-## 9. Autenticación y aislamiento
+## 8. Autenticación y aislamiento
 
 ### BR-AUT-01 — Registro
 
@@ -398,6 +354,51 @@ sesión responden `401 UNAUTHENTICATED`.
 El logout MUST invalidar la cookie en el cliente. El MVP no mantiene una lista
 de revocación de JWT; la cookie expira en 7 días.
 
+## 9. IA generativa de solo lectura
+
+### BR-IA-01 — Servidor MCP de solo lectura
+
+El servidor MCP MUST exponer únicamente la herramienta `get_month_summary`. MUST
+NOT exponer herramientas de escritura, SQL libre, acceso al sistema de archivos
+ni cambios de configuración. La conexión a SQLite MUST abrirse en modo
+`readonly`.
+
+### BR-IA-02 — Aislamiento por usuario
+
+El servidor MCP MUST obtener el usuario de una variable de entorno
+(`FINANZAS_USER_ID`) y MUST NOT aceptar `user_id` como entrada de la herramienta.
+Toda consulta filtra por ese usuario. Si la variable falta o es inválida, el
+servidor falla cerrado y no devuelve datos.
+
+### BR-IA-03 — Resumen consistente
+
+Para el mismo usuario y mes, `get_month_summary` MUST devolver los mismos
+`assigned`, `spent`, `available`, `debt`, `surplus`, `carryIn` y totales que
+`GET /api/dashboard`. Los montos van en centavos enteros y los porcentajes en
+puntos base. Un mes futuro o con meses anteriores pendientes responde con el
+mismo error que el dashboard.
+
+### BR-IA-04 — Privacidad y alcance local
+
+El servidor MCP MUST ser local (transporte `stdio` en el MVP). MUST NOT enviar
+datos financieros a servicios externos por sí mismo. Los logs y errores MUST NOT
+incluir secretos, email, tokens, ruta de la base ni montos por usuario. No se
+entrena ningún modelo con los datos.
+
+### BR-IA-05 — Skill de análisis
+
+La skill MUST llamar a `get_month_summary` antes de afirmar cualquier cifra. MUST
+explicar excesos (`available < 0` o `debt > 0`), deudas y sobrantes; MUST
+recomendar acciones basadas solo en el resumen; MUST aclarar que es una
+recomendación no vinculante y no asesoría financiera. MUST NOT inventar datos ni
+pedir al usuario que pegue información financiera sensible.
+
+### BR-IA-06 — Sin escrituras desde la IA
+
+La IA MUST NOT crear, editar ni eliminar ingresos, gastos, categorías, cierres o
+porcentajes. Si el usuario pide un cambio, la skill lo deriva a la interfaz de la
+aplicación y recuerda que el MCP es de solo lectura.
+
 ## 10. Validaciones e invariantes
 
 ### BR-VAL-01 — Montos
@@ -419,12 +420,14 @@ UUID de texto. Un identificador mal formado responde `400 BAD_REQUEST`.
 - **INV-02:** suma de asignaciones de cada ingreso = monto del ingreso.
 - **INV-03:** cada usuario tiene exactamente 3 categorías.
 - **INV-04:** `closing = carry_in + assigned - spent` en cada cierre.
-- **INV-05:** `carry_in` de un cierre = saldo del mes relevante anterior (cierre o saldo vivo).
+- **INV-05:** `carry_in` de un cierre = saldo del último cierre anterior; `0` si
+  no existe.
 - **INV-06:** un mes cerrado no tiene ingresos ni gastos modificados.
 - **INV-07:** no existen montos negativos en ingresos, gastos ni asignaciones.
 - **INV-08:** la deuda no se netea entre categorías.
-- **INV-09:** existe como máximo un cierre activo por usuario-mes.
+- **INV-09:** existe como máximo un cierre por usuario-mes.
 - **INV-10:** la suma de porcentajes usados en un ingreso = `10000`.
+- **INV-11:** el MCP no expone herramientas de escritura.
 
 Estas invariantes MUST verificarse en pruebas de integridad y en las pruebas de
 dominio.
@@ -472,23 +475,19 @@ y el sobrante se arrastra.
 Si gasta `1500 / 900 / 600`, cierre: `-100 / +100 / +100`. La deuda de `$100`
 persiste.
 
-### Ejemplo 5 — Cambio de porcentajes en mes abierto
+### Ejemplo 5 — Cambio de porcentajes solo para ingresos nuevos
 
-Ingreso `$1,000.00` con 50/30/20: `500 / 300 / 200`.
-El usuario cambia a 40/40/20 en el mismo mes abierto: se recalcula a
-`400 / 400 / 200`. Un mes cerrado anterior conserva sus montos originales.
+Ingreso existente de `$1,000.00` con 50/30/20: `500 / 300 / 200`.
+El usuario cambia a 40/40/20. El ingreso existente **sigue** en
+`500 / 300 / 200`. Un ingreso nuevo de `$1,000.00` se reparte `400 / 400 / 200`.
+Un mes cerrado anterior conserva sus montos originales.
 
-### Ejemplo 6 — Reapertura en cascada
+### Ejemplo 6 — Cierre en orden cronológico
 
-Enero: ingreso `$3,000.00`, gasto categoría 1 `$1,600.00` → cierre `-100 / +100 / +100`.
-
-Febrero: ingreso `$1,000.00` (50/30/20 → `500 / 300 / 200`), arrastre
-`-100 / +100 / +100`, gasto categoría 1 `$350.00` → disponible categoría 1
-`-100 + 500 - 350 = +50`.
-
-Se reabre enero y se agrega un gasto de `$20.00` en categoría 1. Enero cierra en
-`-120`. Febrero se recalcula: `-120 + 500 - 350 = +30`. El cierre de febrero pasa
-de `+50` a `+30`.
+Enero tiene ingreso `$3,000.00` y gastos `1600 / 800 / 500`, pero sigue abierto.
+Febrero tiene movimientos. Al intentar cerrar febrero, la API responde
+`409 MONTH_STATE_CONFLICT` porque enero no está cerrado. Después de cerrar enero
+en `-100 / +100 / +100`, febrero puede cerrarse y usa ese arrastre.
 
 ## 12. Casos límite
 
@@ -499,7 +498,7 @@ de `+50` a `+30`.
 | Ingreso de `$0.01` con 50/30/20 | `1 / 0 / 0` por mayor residuo (desempate por posición). |
 | Ingreso de `$0.01` con 33.33/33.33/33.34 | `0 / 0 / 1` (mayor residuo va a la categoría 3). |
 | Mes sin ingresos, con gastos | Disponible negativo; al cerrar se vuelve deuda. |
-| Mes sin movimientos | No requiere cierre; el arrastre viene del último mes relevante anterior. |
+| Mes sin movimientos | No requiere cierre; el arrastre viene del último cierre anterior. |
 | Deuda de `$100` durante tres meses | Permanece hasta que un cierre deje saldo `>= 0`. |
 | Gasto en mes cerrado | `409 MONTH_CLOSED`. |
 | Fecha futura | `422 FUTURE_DATE`. |
@@ -507,19 +506,110 @@ de `+50` a `+30`.
 | Cuarta categoría | Imposible por API y por modelo. |
 | Recurso de otro usuario | `404 NOT_FOUND`. |
 | Cierre repetido | Devuelve el cierre existente; no duplica. |
-| Reapertura sin confirmación | `422 CONFIRMATION_REQUIRED`. |
+| Cierre posterior con mes anterior con movimientos abierto | `409 MONTH_STATE_CONFLICT`. |
+| Dashboard con mes anterior con movimientos abierto | `409 MONTH_STATE_CONFLICT`. |
+| Cambio de porcentajes con ingresos existentes | No recalcula; solo afecta ingresos nuevos. |
+| MCP sin `FINANZAS_USER_ID` | Falla cerrado; no devuelve datos. |
 
-## 13. Matriz de trazabilidad
+## 13. Versión 2 (fuera del MVP)
+
+Estas capacidades están aprobadas como backlog, pero **no se implementan** sin
+issue, migración y pruebas propias. No deben bloquear el MVP.
+
+### BR-REA-01 — Reapertura explícita
+
+Solo se puede reabrir un mes cerrado, no futuro, con confirmación explícita. El
+mes pasa a abierto; su cierre anterior queda registrado como `reopened` y se
+conservan los eventos de auditoría.
+
+### BR-REA-02 — Efecto en meses posteriores
+
+Al reabrir `m`, los cierres posteriores existentes MUST recalcularse
+automáticamente con el saldo actual de `m` y marcarse como `provisional`. No se
+borran ni se reabren. Al volver a cerrar `m`, se recalculan de nuevo y quedan
+definitivos.
+
+### BR-REA-03 — Datos del mes reabierto
+
+La reapertura y los cambios de porcentajes NO recalculan por sí solos las
+asignaciones de los ingresos existentes. Se conservan las asignaciones y los
+porcentajes guardados; los porcentajes nuevos solo afectan ingresos nuevos.
+
+### BR-REA-04 — Cambios en mes abierto con cierres posteriores
+
+Cualquier alta, edición o eliminación de ingreso o gasto en un mes abierto que
+tenga cierres posteriores MUST disparar el recálculo provisional de esos cierres.
+Un mes abierto cuyo arrastre provenga de un mes anterior abierto también se marca
+`provisional`. El dashboard debe mostrar `provisional: true` en ambos casos.
+
+### BR-REA-05 — Meses cerrados inmutables sin reapertura
+
+Sin reapertura, no se pueden crear, editar ni eliminar ingresos o gastos en un
+mes cerrado. La API responde `409 MONTH_CLOSED`.
+
+### BR-REA-06 — Varios meses abiertos
+
+Pueden coexistir varios meses abiertos. El cierre de un mes reabierto recalcula
+la cadena posterior. Los cambios de porcentajes no reescriben ingresos
+existentes en ningún mes.
+
+### BR-CIE-06 — Cierre automático
+
+Al acceder a un mes nuevo (dashboard, lista de meses, ingresos, gastos o cierre),
+el sistema MUST cerrar en orden los meses anteriores al mes en curso que tengan
+movimientos y estén abiertos, siempre que no hayan sido reabiertos manualmente.
+El proceso se detiene si encuentra un mes relevante abierto por reapertura y no
+cierra meses posteriores hasta que ese mes se cierre. El cierre automático no
+crea cierres de meses vacíos y es idempotente.
+
+### BR-CIE-07 — Cierres posteriores
+
+Al cerrar `m`, los cierres posteriores existentes MUST recalcularse en cascada
+con el nuevo saldo de `m`, conservando su estado cerrado. Mientras `m` esté
+abierto y tenga cierres posteriores, estos se marcan como `provisional` y se
+recalculan ante cada cambio en `m`.
+
+### BR-DIS-05 — Arrastre desde mes abierto
+
+En Versión 2, el arrastre puede calcularse desde el saldo en vivo recursivo del
+mes relevante anterior si está abierto. Un mes abierto intermedio no se salta. El
+resultado se marca `provisional`.
+
+### BR-SEC-01 — Rate limit
+
+La autenticación MUST aplicar rate limit por IP y email para frenar fuerza
+bruta. Superar el límite responde `429 RATE_LIMITED`. Esta capacidad es Versión 2
+y no forma parte de las puertas del MVP.
+
+### BR-EVT-01 — Auditoría de meses
+
+La tabla `month_events` registra cierres automáticos, cierres manuales,
+reaperturas y recálculos. Los eventos son append-only y no contienen secretos ni
+datos personales. Es Versión 2.
+
+## 14. Matriz de trazabilidad
+
+### MVP
 
 | Regla | Criterios |
 | --- | --- |
 | BR-CAT-01..07 | AC-CAT-01..07 |
 | BR-INC-01..07 | AC-INC-01..07 |
 | BR-GAS-01..05 | AC-GAS-01..05 |
-| BR-DIS-01..03 | AC-DASH-01..06 |
-| BR-CIE-01..07 | AC-CIE-01..07 |
+| BR-DIS-01..04 | AC-DASH-01..06 |
+| BR-CIE-01..05 | AC-CIE-01..06 |
 | BR-DEU-01..05 | AC-DEU-01..05 |
-| BR-REA-01..06 | AC-REA-01..07 |
 | BR-MES-01..04 | AC-MES-01..04 |
 | BR-AUT-01..05 | AC-AUTH-01..05 |
+| BR-IA-01..06 | AC-IA-01..05 |
 | BR-VAL-01..04 | AC-VAL-01..04 |
+
+### Versión 2
+
+| Regla | Criterios |
+| --- | --- |
+| BR-REA-01..06 | AC-REA-01..07 |
+| BR-CIE-06..07 | AC-V2-CIE-01..02 |
+| BR-DIS-05 | AC-V2-DASH-01..02 |
+| BR-SEC-01 | AC-V2-SEC-01 |
+| BR-EVT-01 | AC-V2-EVT-01 |

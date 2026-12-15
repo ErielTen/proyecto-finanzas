@@ -20,6 +20,9 @@ La app responde en todo momento:
 - ¿Cuánto tengo asignado en cada categoría?
 - ¿Cuánto he gastado y cuánto me queda disponible?
 - ¿Cuánto debo en cada categoría y cuánto se descuenta el próximo mes?
+- ¿Cómo voy este mes y qué categoría debería ajustar?
+
+La última pregunta la responde un asistente de IA de solo lectura.
 
 ## Alcance del MVP
 
@@ -30,10 +33,16 @@ La app responde en todo momento:
 | Porcentajes propios con suma exacta 100% | Múltiples monedas |
 | Ingresos con reparto automático | Importación bancaria |
 | Gastos por categoría con sobregiro permitido | Alertas y notificaciones |
-| Cierre manual y automático del mes | Historial avanzado |
+| Cierre manual, con confirmación y orden cronológico | Cierre automático |
+| Mes cerrado inmutable | Reapertura y recálculo en cascada |
 | Arrastre de sobrante y deuda por categoría | Reportes, gráficos y metas |
 | Dashboard de asignado, gastado, disponible y deuda | Exportación PDF/Excel |
-| Reapertura con recálculo en cascada | Integraciones externas |
+| Asistente de IA local de solo lectura | Escritura o acciones financieras por IA |
+| CI con lint, typecheck y pruebas | Rate limit de login |
+
+La reapertura, la cascada, los cierres provisionales, el cierre automático, el
+arrastre desde un mes abierto, `month_events` y el rate limit son **Versión 2**.
+Requieren issue, migración y pruebas propias.
 
 ## Stack
 
@@ -42,8 +51,10 @@ La app responde en todo momento:
 - **API REST** en `server/api` con validación **Zod**
 - **SQLite** con **Drizzle ORM** y **better-sqlite3**
 - **JWT HS256** en cookie `HttpOnly` (`jose`) y **bcrypt** para contraseñas
+- **MCP local** de solo lectura para el asistente de IA
 - **Vitest** + `@nuxt/test-utils` para pruebas
 - **ESLint** + `nuxt typecheck` para calidad
+- **GitHub Actions** para CI
 
 Moneda **USD**, locale `es-PA`. Zona de negocio **America/Panama**.
 
@@ -55,6 +66,8 @@ flowchart LR
   C -->|REST /api| B[Nitro]
   B --> D[(SQLite + Drizzle)]
   B --> S[Dominio: reparto, saldos, deuda]
+  M[Servidor MCP local] -->|readonly| D
+  A[Cliente de IA + skill] -->|stdio| M
 ```
 
 El diagrama original está en `specs/architecture-original.png` y la explicación
@@ -68,7 +81,7 @@ completa en `specs/architecture.md`.
 | [`specs/business-rules.md`](specs/business-rules.md) | Reglas `BR-*`, fórmulas, ejemplos y casos límite |
 | [`specs/acceptance-criteria.md`](specs/acceptance-criteria.md) | Criterios `AC-*` verificables |
 | [`specs/architecture.md`](specs/architecture.md) | Capas, stack, flujos, seguridad y ADR |
-| [`specs/api.md`](specs/api.md) | Contrato REST, validaciones y errores |
+| [`specs/api.md`](specs/api.md) | Contrato REST, MCP, validaciones y errores |
 | [`specs/data-model.md`](specs/data-model.md) | ERD, tablas, constraints, índices y migraciones |
 | [`specs/ai-log.md`](specs/ai-log.md) | Registro append-only de tareas de agentes |
 | [`AGENTS.md`](AGENTS.md) | Gobernanza y flujo de trabajo |
@@ -78,15 +91,17 @@ completa en `specs/architecture.md`.
 
 - Exactamente **3 categorías**; nombres editables, sin agregar ni eliminar.
 - Porcentajes **0–100%**, máximo 2 decimales, suma **exactamente 100%**.
+- Cambiar porcentajes solo afecta **ingresos nuevos**; los existentes conservan
+  sus asignaciones guardadas.
 - Cada ingreso se reparte por **mayor residuo**; la suma de asignaciones es
   exacta al centavo.
 - El gasto descuenta solo de su categoría y **puede sobregirarse**.
 - Al cerrar: `disponible = arrastre + asignado - gastado`.
   - Positivo: se arrastra como disponible.
   - Negativo: deuda de esa categoría, sin afectar a las demás.
+- El cierre es **manual**, con `confirm: true` y en orden cronológico.
+- Un mes cerrado es **inmutable** en el MVP.
 - La deuda se descuenta del disponible del mes siguiente hasta pagarse.
-- Reabrir un mes recalcula automáticamente los cierres posteriores, que quedan
-  provisionales hasta volver a cerrar.
 
 ## Flujo de trabajo
 
@@ -96,12 +111,15 @@ Toda tarea no trivial sigue:
 issue -> rama -> commits -> pull request -> revisión -> merge
 ```
 
-- Issues con `gh issue create`, ramas `tipo/N-slug` y PR con `gh pr create`.
+- Issues con `gh issue create`; ramas desde `develop` con
+  `tipo/N-slug`; PR con `gh pr create --base develop`.
 - Conventional Commits en español; un commit por cambio lógico.
 - Commits del agente con autor propio:
   `Finanzas Agent <agent@finanzas.local>`.
-- Revisión obligatoria del subagente `revisor`; sin auto-merge.
-- Squash merge y eliminación de la rama.
+- Revisión obligatoria del subagente `revisor`.
+- El agente puede fusionar a `develop` si CI está verde y no hay bloqueantes.
+- Merge commit, sin squash. `main` solo la fusiona el usuario.
+- GitHub Actions ejecuta lint, typecheck y pruebas en cada PR.
 - Cada tarea se registra en `specs/ai-log.md`.
 
 Detalle completo en [`AGENTS.md`](AGENTS.md).
@@ -112,10 +130,10 @@ Detalle completo en [`AGENTS.md`](AGENTS.md).
 | --- | --- |
 | `requisitos` | Alcance, reglas `BR-*`, criterios `AC-*` |
 | `diseno` | Arquitectura, API, modelo de datos, ADR |
-| `codigo` | Implementación Nuxt, dominio, persistencia y UI |
+| `codigo` | Implementación Nuxt, dominio, persistencia, UI y MCP |
 | `pruebas` | Pruebas unitarias, integración y regresión |
 | `revisor` | Revisión de PR contra specs y seguridad |
-| `documentacion` | README, CHANGELOG, guías y `ai-log` |
+| `documentacion` | README, CHANGELOG, guías, `ai-log` y skill de IA |
 
 Viven en `.opencode/agents/` y requieren reiniciar opencode para cargarse.
 
@@ -123,8 +141,14 @@ Viven en `.opencode/agents/` y requieren reiniciar opencode para cargarse.
 
 ```
 .
+├── .github/
+│   └── workflows/
+│       └── ci.yml
 ├── .opencode/
-│   └── agents/
+│   ├── agents/
+│   └── skills/
+│       └── analisis-financiero/
+│           └── SKILL.md
 ├── specs/
 │   ├── architecture-original.png
 │   ├── architecture.md
@@ -161,15 +185,17 @@ Se documentan por nombre, nunca con valores:
 - `NUXT_JWT_SECRET`: secreto de firma JWT, mínimo 32 bytes.
 - `DATABASE_PATH`: ruta del archivo SQLite; por defecto `data/finanzas.db`.
 - `NODE_ENV`: `development` o `production`.
+- `FINANZAS_USER_ID`: UUID del usuario que consume el servidor MCP local.
 
 ## Decisiones destacadas
 
 - Sobregiro permitido, no bloqueado.
 - Sobrante y deuda se arrastran con un saldo firmado por categoría.
-- Porcentajes editables; recalcular meses abiertos, nunca cerrados.
-- Reapertura con cascada provisional.
-- Cierre manual con confirmación y automático al acceder a un mes nuevo.
+- Cambiar porcentajes no reescribe ingresos existentes.
+- Cierre manual con confirmación y orden cronológico; sin reapertura en el MVP.
+- IA local de solo lectura; no puede modificar datos.
 - Dinero en centavos y porcentajes en puntos base.
+- Repositorio público sin secretos ni datos personales.
 
 El registro completo está en [`specs/outcome.md`](specs/outcome.md) y
 [`specs/ai-log.md`](specs/ai-log.md).

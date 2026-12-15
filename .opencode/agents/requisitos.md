@@ -38,13 +38,19 @@ No escribes código de aplicación.
 - Toda historia de usuario va a `outcome.md` con identificador `US-*` y
   prioridad. Todo criterio va a `acceptance-criteria.md` con `AC-*` en formato
   Dado/Cuando/Entonces.
+- Mantén separado el MVP de la Versión 2. Reapertura, cascada, cierres
+  provisionales, cierre automático, `month_events` y rate limit NO son MVP.
 - Mantén la trazabilidad: cada `AC-*` debe referenciar al menos un `BR-*`.
   Cada `BR-*` debe aparecer en la matriz de trazabilidad.
+- La IA es de solo lectura: specifícala como MCP local con `get_month_summary` y
+  skill `analisis-financiero`; nunca como escritura de datos.
 - Escribe en español, con montos en centavos y porcentajes en puntos base
   cuando el detalle técnico lo requiera.
 - No modifiques `specs/architecture.md`, `specs/api.md`,
   `specs/data-model.md` ni código; si detectas un impacto técnico, crea una
   nota para el subagente de diseño o abre un issue.
+- Si el alcance cambia, registra la contradicción y la decisión en
+  `specs/ai-log.md`; no reescribas entradas anteriores.
 - Registra tu tarea en `specs/ai-log.md` antes de terminar, con decisiones,
   archivos tocados, preguntas abiertas y estado.
 - Si haces commits, usa el autor de agente definido en `AGENTS.md`

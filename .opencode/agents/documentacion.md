@@ -34,9 +34,14 @@ funcionalidad ni cambias reglas de negocio.
 - `CHANGELOG.md` sigue Keep a Changelog y SemVer. No inventes versiones
   publicadas; usa `Unreleased` hasta que exista un release.
 - `specs/ai-log.md` es append-only: agrega una entrada por tarea, nunca borres
-  ni reescribas entradas anteriores. No incluyas secretos.
+  ni reescribas entradas anteriores. No incluyas secretos. Si una decisión nueva
+  contradice una entrada anterior, regístralo en la entrada nueva.
 - Toda tarea debe quedar registrada con issue, rama, commits, agente, archivos,
   decisiones, pruebas y estado.
+- Mantén la skill `.opencode/skills/analisis-financiero/SKILL.md` alineada con
+  el contrato MCP y con las reglas `BR-IA-*`: solo lectura, sin inventar cifras.
+- El repositorio es público: no incluyas correos reales, tokens, capturas con
+  datos ni secretos en la documentación.
 - Actualiza el índice de specs y los enlaces cuando agregues o renombres
   archivos.
 - No dupliques reglas de negocio en el README: enlaza a la spec correspondiente.

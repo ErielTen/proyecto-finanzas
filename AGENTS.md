@@ -12,8 +12,11 @@ la deuda de cada categoría mes a mes sin afectar a las demás.
 
 - **Stack aprobado:** Nuxt + TypeScript, API REST en Nitro, SQLite con Drizzle
   ORM, interfaz con Nuxt UI + Tailwind y pruebas con Vitest.
+- **IA:** servidor MCP local de solo lectura y skill `analisis-financiero`.
 - **Moneda:** USD, locale `es-PA`.
 - **Zona horaria de negocio:** `America/Panama` (UTC-5, sin horario de verano).
+- **Repositorio:** público en GitHub; sin secretos ni datos personales.
+- **Ramas:** `develop` integra; `main` es estable y solo la fusiona el usuario.
 - **Estado actual:** fase 0, solo especificación y gobernanza. Todavía no existe
   código de aplicación ni `package.json`.
 
@@ -39,10 +42,10 @@ Los subagentes viven en `.opencode/agents/` y se cargan al reiniciar opencode.
 | --- | --- | --- |
 | `requisitos` | Alcance, historias, reglas `BR-*`, criterios `AC-*`, ambigüedades | `specs/outcome.md`, `specs/business-rules.md`, `specs/acceptance-criteria.md` |
 | `diseno` | Arquitectura, contrato REST, modelo de datos, ADR | `specs/architecture.md`, `specs/api.md`, `specs/data-model.md` |
-| `codigo` | Implementar endpoints, dominio, persistencia y UI | Código, configuración y pruebas necesarias |
+| `codigo` | Implementar endpoints, dominio, persistencia, UI y MCP | Código, configuración y pruebas necesarias |
 | `pruebas` | Pruebas unitarias/integración, regresión y cobertura | Pruebas y reportes de defectos |
 | `revisor` | Revisión de PR contra specs, seguridad y calidad | Solo lectura; veredicto |
-| `documentacion` | README, CHANGELOG, guías y `ai-log` | Documentación |
+| `documentacion` | README, CHANGELOG, guías, `ai-log` y skill de IA | Documentación y `.opencode/skills/` |
 
 Un agente no debe asumir el rol de otro. Si detecta trabajo fuera de su rol, lo
 reporta y crea o propone un issue.
@@ -68,13 +71,13 @@ issue -> rama -> commits -> pull request -> revisión -> merge
 
 ### 4.2 Rama
 
-- Crea la rama desde `main` actualizado: `git switch main`, `git pull --ff-only`,
-  `git switch -c <tipo>/<issue>-<slug>`.
+- Crea la rama desde `develop` actualizado: `git switch develop`,
+  `git pull --ff-only`, `git switch -c <tipo>/<issue>-<slug>`.
 - Tipos permitidos: `feat`, `fix`, `docs`, `test`, `refactor`, `chore`.
 - Ejemplos: `feat/12-cierre-mes`, `fix/18-redondeo-centavos`,
   `docs/21-api-dashboard`.
-- No trabajes directamente sobre `main`. No hagas `push --force` sobre ramas
-  compartidas.
+- No trabajes directamente sobre `develop` ni `main`. No hagas `push --force`
+  sobre ramas compartidas.
 
 ### 4.3 Commits
 
@@ -101,7 +104,7 @@ git -c user.name="Finanzas Agent" -c user.email="agent@finanzas.local" commit --
 
 ### 4.4 Pull request
 
-- Publica la rama y abre el PR con `gh pr create --base main --head <rama>`.
+- Publica la rama y abre el PR con `gh pr create --base develop --head <rama>`.
 - El título sigue Conventional Commits. El cuerpo debe incluir:
 
 ```markdown
@@ -117,11 +120,15 @@ Closes #<issue>
 - El PR debe ser pequeño y revisable. Si supera ~400 líneas de diff, divide la
   tarea o justifica el tamaño.
 - Marca el PR como borrador hasta que lint, typecheck y pruebas pasen.
+- GitHub Actions MUST ejecutar lint, typecheck y pruebas en cada PR. El workflow
+  vive en `.github/workflows/ci.yml`; si aún no existe `package.json`, lo informa
+  y no simula un resultado verde.
 
 ### 4.5 Revisión
 
 - El PR requiere revisión del subagente `revisor` y, cuando exista, de una
-  persona. No hay auto-merge.
+  persona. No se habilita auto-merge de GitHub; el agente puede fusionar
+  manualmente a `develop` tras la aprobación.
 - El revisor entrega hallazgos clasificados como `bloqueante`, `importante` o
   `sugerencia`, con archivo, línea y regla incumplida (`BR-*`/`AC-*`).
 - Se corrige con commits nuevos. No se reescribe la historia del PR ni se hace
@@ -133,10 +140,14 @@ Closes #<issue>
 - Requisitos para fusionar: CI en verde, revisión aprobada, sin bloqueantes,
   `specs/ai-log.md` actualizado y `CHANGELOG.md` actualizado si el cambio es
   visible.
-- Usa squash merge para mantener `main` legible:
-  `gh pr merge <número> --squash --delete-branch`.
-- Después del merge, verifica que el issue quedó cerrado y que `main` sigue en
-  verde.
+- El agente MAY fusionar su PR a `develop` cuando CI está en verde y el
+  `revisor` aprobó sin bloqueantes.
+- `main` solo lo fusiona el usuario. El agente MUST NOT fusionar a `main` ni
+  habilitar auto-merge.
+- Usa merge commit para conservar la historia del PR:
+  `gh pr merge <número> --merge --delete-branch`. No uses squash ni rebase.
+- Después del merge, verifica que el issue quedó cerrado y que `develop` sigue
+  en verde.
 - No se fusiona un PR que agregue funcionalidad fuera del alcance sin issue y
   aprobación explícita.
 
@@ -159,6 +170,7 @@ Antes de pedir revisión:
 - `npm run lint` sin errores.
 - `npm run typecheck` sin errores.
 - `npm run test` sin fallos.
+- CI en verde; el workflow no simula éxito si falta `package.json`.
 - Cobertura de las reglas de dinero y cierres revisada.
 - Specs y `specs/ai-log.md` actualizados.
 - Sin `TODO` sin issue asociado.
@@ -170,9 +182,14 @@ entonces, esta sección es un compromiso, no una instrucción ejecutable.
 ## 7. Reglas de alcance
 
 **MVP:** autenticación, tres categorías con porcentajes, ingresos con reparto
-automático, gastos por categoría, cierre de mes, arrastre de sobrante y deuda
-por categoría, dashboard (asignado, gastado, disponible, deuda) y reapertura
-con recálculo en cascada.
+automático, gastos por categoría, cierre manual con confirmación y orden
+cronológico, mes cerrado inmutable, arrastre de sobrante y deuda por categoría,
+dashboard (asignado, gastado, disponible, deuda), servidor MCP de solo lectura
+con skill `analisis-financiero` y CI con lint, typecheck y pruebas.
+
+**Versión 2:** reapertura, recálculo en cascada, cierres provisionales, cierre
+automático, arrastre desde mes abierto, `month_events` y rate limit. No se
+implementa sin issue, migración y pruebas propias.
 
 **Extras fuera del MVP:** historial avanzado, alertas, reportes, metas,
 gráficos, exportación PDF/Excel, notificaciones e integraciones externas. No se
@@ -186,8 +203,13 @@ implementan sin un issue aprobado y una actualización de specs.
 - Validación de entrada con Zod en el borde de la API.
 - Sin secretos en el repositorio. Usa variables de entorno y documenta sus
   nombres, nunca sus valores.
+- El repositorio es público: no incluyas datos personales, correos reales,
+  tokens, capturas con datos ni archivos de usuario.
 - La base SQLite es datos locales del usuario: no se commitea. Haz copia de
   seguridad antes de migrar.
+- El MCP de IA es de solo lectura, local (`stdio`), con usuario en
+  `FINANZAS_USER_ID`; no expone escritura, SQL libre ni archivos.
+- El rate limit de login es Versión 2; no se exige en el MVP.
 
 ## 9. Convenciones
 
@@ -216,19 +238,22 @@ Se implementarán cuando exista el proyecto Nuxt:
 | `npm run test` | Vitest |
 | `npm run test:unit` | Pruebas de dominio |
 | `npm run test:api` | Pruebas de integración de API |
+| `npm run test:mcp` | Pruebas del servidor MCP |
 | `npm run db:generate` | Generar migración Drizzle |
 | `npm run db:migrate` | Aplicar migraciones |
 
-No inventes scripts que no existan. Si faltan, informa el bloqueo.
+No inventes scripts que no existan. Si faltan, informa el bloqueo. El CI vive en
+`.github/workflows/ci.yml` y ejecuta lint, typecheck y pruebas cuando existe
+`package.json`; hasta entonces solo informa que la fase de código no comenzó.
 
 ## 11. Bootstrap del repositorio
 
-- El repositorio remoto será privado, en GitHub, con nombre `proyecto-finanzas`.
-  Se creará con `gh` cuando exista el primer commit.
-- El bootstrap actual (specs, agentes, gobernanza) se hizo sin commit por
-  decisión del usuario. La primera tarea que commitee debe renombrar la rama
-  local `master` a `main`, crear el remoto y registrar la decisión en
-  `specs/ai-log.md`.
+- El repositorio remoto es público, en GitHub, con nombre `proyecto-finanzas`.
+  Se creó con `gh` al primer commit.
+- La rama local `master` se renombró a `main`, se creó el remoto y se registró
+  la decisión en `specs/ai-log.md` (`AI-001` y `AI-002`).
+- La rama de integración es `develop`; si no existe, se crea desde `main` antes
+  del primer PR que la requiera.
 - Tras editar agentes o configuración de opencode, hay que reiniciar la sesión
   para que los cambios se carguen.
 
@@ -237,8 +262,9 @@ No inventes scripts que no existan. Si faltan, informa el bloqueo.
 Una tarea está terminada cuando:
 
 1. El issue está resuelto y sus `AC-*` verificados.
-2. Los cambios están en un PR fusionado a `main`.
-3. Lint, typecheck y pruebas pasan en `main`.
+2. Los cambios están en un PR fusionado a `develop`; `main` se actualiza solo
+   con aprobación del usuario.
+3. Lint, typecheck y pruebas pasan en la rama fusionada.
 4. `specs/ai-log.md` tiene la entrada completa.
 5. `CHANGELOG.md` refleja el cambio visible.
 6. No quedan preguntas abiertas sin issue ni secretos en el repositorio.

@@ -2,9 +2,9 @@
 
 | Campo | Valor |
 | --- | --- |
-| Versión | 1.0 |
+| Versión | 1.1 |
 | Fecha | 2026-12-15 |
-| Estado | Aprobado para implementación |
+| Estado | Aprobado para MVP; Versión 2 documentada |
 | Motor | SQLite (better-sqlite3) |
 | ORM | Drizzle ORM + drizzle-kit |
 | Moneda | Centavos enteros USD |
@@ -18,9 +18,12 @@
 - Toda tabla de negocio incluye `user_id` o depende de una tabla que lo incluye.
 - La deuda no tiene tabla propia: es un saldo negativo en el cierre de una
   categoría.
-- Los meses cerrados son inmutables; la reapertura se registra, no se borra.
+- En el MVP, un mes cerrado es inmutable. No hay reapertura, cascada ni cierres
+  provisionales.
+- La tabla `month_events` es Versión 2. No existe en el esquema del MVP.
+- El servidor MCP de IA abre la base en modo `readonly` y nunca escribe.
 
-## 2. Diagrama entidad-relación
+## 2. Diagrama entidad-relación (MVP)
 
 ```mermaid
 erDiagram
@@ -28,7 +31,6 @@ erDiagram
   users ||--o{ incomes : registra
   users ||--o{ expenses : registra
   users ||--o{ month_closures : cierra
-  users ||--o{ month_events : audita
   incomes ||--o{ income_allocations : reparte
   categories ||--o{ income_allocations : recibe
   categories ||--o{ expenses : clasifica
@@ -36,7 +38,7 @@ erDiagram
   categories ||--o{ month_category_balances : saldo
 ```
 
-## 3. Tablas
+## 3. Tablas del MVP
 
 ### 3.1 `users`
 
@@ -81,6 +83,9 @@ trigger diferido por fila para la inserción inicial de 3 categorías, por lo qu
 la invariante se refuerza con validación de servicio y una consulta de
 integridad periódica.
 
+Cambiar `percentage_bp` no modifica `income_allocations` existentes. Los ingresos
+nuevos guardan los porcentajes vigentes.
+
 ### 3.3 `incomes`
 
 | Columna | Tipo | Restricciones |
@@ -116,6 +121,8 @@ Constraints:
 - `INDEX (category_id)`.
 - Invariante: las 3 filas de un ingreso suman `amount_cents` del ingreso y sus
   porcentajes suman `10000`. Se valida en el servicio.
+- Los porcentajes son los usados al crear el ingreso; no se actualizan cuando
+  cambian los porcentajes del usuario.
 
 ### 3.5 `expenses`
 
@@ -144,39 +151,27 @@ Constraints:
 
 ### 3.6 `month_closures`
 
-Una fila por usuario-mes. Representa el último cierre o la reapertura.
+Un cierre manual e inmutable por usuario-mes. No hay estados `reopened` ni
+`provisional` en el MVP.
 
 | Columna | Tipo | Restricciones |
 | --- | --- | --- |
 | `id` | TEXT | PK, UUID |
 | `user_id` | TEXT | NOT NULL, FK `users(id)` ON DELETE CASCADE |
 | `year_month` | TEXT | NOT NULL, `YYYY-MM` |
-| `status` | TEXT | NOT NULL, CHECK `status IN ('closed','reopened')` |
-| `is_provisional` | INTEGER | NOT NULL DEFAULT 0, CHECK `0/1` |
-| `closed_at` | TEXT | NULL, ISO UTC |
-| `reopened_at` | TEXT | NULL, ISO UTC |
-| `recalculated_at` | TEXT | NULL, ISO UTC |
+| `closed_at` | TEXT | NOT NULL, ISO UTC |
 | `created_at` | TEXT | NOT NULL |
-| `updated_at` | TEXT | NOT NULL |
 
 Constraints:
 
 - `UNIQUE (user_id, year_month)`.
-- CHECK: `status = 'reopened' OR closed_at IS NOT NULL`.
-- CHECK: `status = 'closed' OR is_provisional = 0`.
-- `is_provisional = 1` solo cuando `status = 'closed'` y existe un mes anterior
-  abierto que afecta la cadena.
+- Un cierre no se actualiza ni se elimina en el MVP.
+- No se puede crear un cierre si existe un mes anterior con movimientos y sin
+  cierre; se valida en el servicio (BR-CIE-03).
+- No se puede cerrar un mes futuro; se valida en el servicio.
 
-Estados:
-
-| `status` | Significado |
-| --- | --- |
-| `closed` | Cierre activo; el mes es inmutable salvo reapertura. |
-| `reopened` | El mes está abierto; el cierre anterior queda como historia. |
-
-Un mes abierto sin cierre previo simplemente no tiene fila. La API expone
-`open` para una fila `reopened` o sin fila, y `closed` o `closed_provisional`
-para una fila `closed` según `is_provisional`.
+Un mes abierto sin cierre simplemente no tiene fila. La API expone `open` o
+`closed`.
 
 ### 3.7 `month_category_balances`
 
@@ -187,7 +182,7 @@ cerrados y del arrastre.
 | --- | --- | --- |
 | `closure_id` | TEXT | FK `month_closures(id)` ON DELETE CASCADE |
 | `category_id` | TEXT | FK `categories(id)` ON DELETE RESTRICT |
-| `percentage_bp` | INTEGER | NOT NULL, CHECK `0..10000` |
+| `percentage_bp` | INTEGER | NOT NULL, CHECK `0..10000`; porcentaje vigente al cierre, informativo |
 | `carry_in_cents` | INTEGER | NOT NULL, firmado |
 | `assigned_cents` | INTEGER | NOT NULL, CHECK `>= 0` |
 | `spent_cents` | INTEGER | NOT NULL, CHECK `>= 0` |
@@ -202,31 +197,10 @@ Constraints:
   `debt = max(0, -closing_balance_cents)`,
   `surplus = max(0, closing_balance_cents)`.
 - No se almacena `debt_cents` para evitar redundancia inconsistente.
-- Si el cierre está `reopened`, sus balances históricos se conservan pero no se
-  usan para el dashboard; se actualizan al volver a cerrar.
-
-### 3.8 `month_events`
-
-Auditoría de cierres, reaperturas y recálculos.
-
-| Columna | Tipo | Restricciones |
-| --- | --- | --- |
-| `id` | TEXT | PK, UUID |
-| `user_id` | TEXT | NOT NULL, FK `users(id)` ON DELETE CASCADE |
-| `year_month` | TEXT | NOT NULL, `YYYY-MM` |
-| `type` | TEXT | NOT NULL, CHECK `IN ('auto_close','manual_close','reopen','recalculate')` |
-| `reason` | TEXT | NULL, máx. 200 |
-| `metadata_json` | TEXT | NULL, JSON válido |
-| `created_at` | TEXT | NOT NULL |
-
-Índices y constraints:
-
-- `INDEX (user_id, year_month, created_at)`.
-- CHECK: `reason IS NULL OR length(trim(reason)) <= 200`.
-- CHECK: `metadata_json IS NULL OR json_valid(metadata_json)`.
-
-Los eventos no se actualizan ni se eliminan. `metadata_json` no contiene secretos
-ni datos personales.
+- `percentage_bp` es el porcentaje vigente de la categoría al cerrar, solo para
+  referencia. No se usa para recalcular: las asignaciones reales están en
+  `income_allocations` y pueden tener porcentajes históricos distintos.
+- Los balances de un cierre son inmutables en el MVP.
 
 ## 4. Reglas de integridad
 
@@ -239,8 +213,8 @@ ni datos personales.
 | INV-03 | Asignaciones de un ingreso suman su monto | `JOIN ... GROUP BY income_id HAVING SUM(amount_cents) <> amount_cents` |
 | INV-04 | Porcentajes de asignaciones suman 10000 | consulta de integridad |
 | INV-05 | `closing = carry_in + assigned - spent` | CHECK de tabla |
-| INV-06 | `carry_in` = saldo del mes relevante anterior (cierre o saldo vivo) | consulta de integridad |
-| INV-07 | Un cierre activo por usuario-mes | UNIQUE |
+| INV-06 | `carry_in` = saldo del último cierre anterior; 0 si no existe | consulta de integridad |
+| INV-07 | Un cierre por usuario-mes | UNIQUE |
 | INV-08 | Sin movimientos en meses cerrados | validación de servicio y pruebas |
 | INV-09 | Sin montos negativos | CHECK |
 | INV-10 | Deuda no neteada | cálculo por categoría, nunca `SUM` algebraicamente para deuda |
@@ -266,15 +240,23 @@ HAVING SUM(a.amount_cents) <> i.amount_cents
 SELECT closure_id, category_id
 FROM month_category_balances
 WHERE closing_balance_cents <> carry_in_cents + assigned_cents - spent_cents;
+
+-- Meses con movimientos sin cierre
+SELECT ym
+FROM (
+  SELECT year_month AS ym FROM incomes WHERE user_id = ?
+  UNION
+  SELECT year_month AS ym FROM expenses WHERE user_id = ?
+)
+WHERE NOT EXISTS (
+  SELECT 1 FROM month_closures c
+  WHERE c.user_id = ? AND c.year_month = ym
+);
 ```
 
 ### 4.3 Arrastre
 
-El `carry_in` de un mes `m` proviene del **mes relevante anterior**: el mes más
-reciente `< m` con al menos un ingreso, un gasto o un cierre. Los meses vacíos se
-ignoran.
-
-1. Buscar el último cierre anterior:
+El `carry_in` de un mes `m` proviene del **último cierre anterior**:
 
 ```sql
 SELECT year_month
@@ -284,50 +266,34 @@ ORDER BY year_month DESC
 LIMIT 1;
 ```
 
-2. Buscar el último mes con movimientos:
+- Si no existe, `carry_in = 0` para las tres categorías.
+- Si existe, se usan sus `month_category_balances.closing_balance_cents`.
+- Los meses sin movimientos y sin cierre se ignoran.
+- No se usa el saldo en vivo de un mes abierto; eso es Versión 2 (BR-DIS-05).
+- Antes del dashboard o del cierre de `m`, se verifica que no exista un mes
+  anterior con movimientos y sin cierre. Si existe, `409 MONTH_STATE_CONFLICT`.
 
-```sql
-SELECT MAX(ym) AS ym
-FROM (
-  SELECT year_month AS ym FROM incomes
-  WHERE user_id = ? AND year_month < ?
-  UNION ALL
-  SELECT year_month AS ym FROM expenses
-  WHERE user_id = ? AND year_month < ?
-);
-```
+### 4.4 MCP de solo lectura
 
-3. Tomar el mayor de ambos. Si no existe, `carry_in = 0` para las tres
-   categorías.
-
-4. Si ese mes tiene `status = 'closed'`, usar sus
-   `month_category_balances.closing_balance_cents`, aunque el cierre sea
-   provisional.
-
-5. Si ese mes está abierto (sin cierre o con `status = 'reopened'`), calcular su
-   saldo en vivo de forma recursiva:
-   `carry_in + assigned - spent`, donde `assigned` y `spent` salen de sus
-   ingresos y gastos.
-
-El cálculo completo es de servicio, no una única consulta SQL. No se requieren
-cierres de meses vacíos (BR-DEU-04). Un mes abierto intermedio no se salta: su
-saldo en vivo alimenta al siguiente.
+El servidor MCP abre SQLite con `readonly: true` y usa `FINANZAS_USER_ID` para
+filtrar. No ejecuta `INSERT`, `UPDATE`, `DELETE`, `CREATE`, `ALTER` ni `DROP`.
+La herramienta `get_month_summary` reutiliza las mismas consultas y funciones de
+dominio que el dashboard para no divergir.
 
 ## 5. Transacciones y concurrencia
 
 - `better-sqlite3` en modo síncrono; una conexión por proceso.
 - `PRAGMA foreign_keys = ON`, `journal_mode = WAL`, `busy_timeout = 5000`,
   `synchronous = NORMAL`.
-- Cierre y reapertura: `BEGIN IMMEDIATE` para bloquear escrituras y recalcular
-  la cadena de forma consistente.
-- Cambio de porcentajes: transacción única que actualiza 3 categorías y
-  recalcula asignaciones de meses abiertos.
+- Cierre: `BEGIN IMMEDIATE` para verificar meses pendientes y escribir el cierre
+  con sus tres balances de forma atómica.
+- Cambio de porcentajes: transacción única que actualiza las 3 categorías; no
+  toca asignaciones existentes.
 - Alta de ingreso: transacción que inserta ingreso + 3 asignaciones.
-- Alta de gasto: transacción de una fila, seguida del recálculo provisional de
-  cierres posteriores si existen.
+- Alta de gasto: transacción de una fila.
 - Un fallo en cualquier paso revierte toda la operación.
 - El cierre repetido se resuelve por `UNIQUE (user_id, year_month)` y
-  verificación de estado dentro de la transacción.
+  verificación dentro de la transacción.
 
 ## 6. Migraciones
 
@@ -339,6 +305,8 @@ saldo en vivo alimenta al siguiente.
 - No se editan migraciones ya aplicadas; se agrega una nueva.
 - Los cambios incompatibles requieren migración con copia de datos y prueba de
   integridad.
+- La migración de Versión 2 agrega `month_events` y columnas de reapertura; no se
+  crea en el MVP.
 
 ## 7. Datos iniciales y seed
 
@@ -351,19 +319,74 @@ saldo en vivo alimenta al siguiente.
 ## 8. Retención y borrado
 
 - Ingresos y gastos se eliminan físicamente solo en meses abiertos.
-- Los cierres y eventos se conservan para auditoría; la reapertura cambia
-  `status` y agrega un evento.
+- Los cierres y sus balances se conservan; no se reabren ni se editan en el MVP.
 - El borrado de un usuario (no expuesto en el MVP) elimina en cascada sus
-  categorías, ingresos, gastos, cierres y eventos.
+  categorías, ingresos, gastos, cierres y balances.
 - No se almacenan datos personales más allá del email.
+- El repositorio es público: los seeds, fixtures y ejemplos usan datos ficticios.
 
-## 9. Trazabilidad
+## 9. Versión 2 (fuera del MVP)
+
+No se implementa sin issue, migración y pruebas propias.
+
+### 9.1 Columnas futuras de `month_closures`
+
+| Columna | Tipo | Restricciones |
+| --- | --- | --- |
+| `status` | TEXT | CHECK `IN ('closed','reopened')` |
+| `is_provisional` | INTEGER | CHECK `0/1`; solo `closed` |
+| `reopened_at` | TEXT | NULL, ISO UTC |
+| `recalculated_at` | TEXT | NULL, ISO UTC |
+
+Estas columnas permiten reapertura, cierres provisionales y recálculo en cascada.
+La migración debe preservar los cierres existentes como `closed` y
+`is_provisional = 0`.
+
+### 9.2 `month_events`
+
+Auditoría de cierres, reaperturas y recálculos.
+
+| Columna | Tipo | Restricciones |
+| --- | --- | --- |
+| `id` | TEXT | PK, UUID |
+| `user_id` | TEXT | NOT NULL, FK `users(id)` ON DELETE CASCADE |
+| `year_month` | TEXT | NOT NULL, `YYYY-MM` |
+| `type` | TEXT | NOT NULL, CHECK `IN ('auto_close','manual_close','reopen','recalculate')` |
+| `reason` | TEXT | NULL, máx. 200 |
+| `metadata_json` | TEXT | NULL, JSON válido |
+| `created_at` | TEXT | NOT NULL |
+
+Índices y constraints:
+
+- `INDEX (user_id, year_month, created_at)`.
+- CHECK: `reason IS NULL OR length(trim(reason)) <= 200`.
+- CHECK: `metadata_json IS NULL OR json_valid(metadata_json)`.
+
+Los eventos no se actualizan ni se eliminan. `metadata_json` no contiene secretos
+ni datos personales.
+
+### 9.3 Arrastre desde mes abierto
+
+La Versión 2 puede calcular el arrastre desde el saldo en vivo del último mes
+relevante anterior, incluso si está abierto, y marcar el resultado como
+`provisional` (BR-DIS-05).
+
+## 10. Trazabilidad
+
+### MVP
 
 | Tabla | Reglas |
 | --- | --- |
 | `users` | BR-AUT-01..05 |
-| `categories` | BR-CAT-01..07 |
+| `categories` | BR-CAT-01..07, BR-INC-01..07 |
 | `incomes`, `income_allocations` | BR-INC-01..07, BR-VAL-04 |
 | `expenses` | BR-GAS-01..05 |
-| `month_closures`, `month_category_balances` | BR-CIE-01..07, BR-DEU-01..05 |
-| `month_events` | BR-REA-01..06, auditoría |
+| `month_closures`, `month_category_balances` | BR-CIE-01..05, BR-DIS-01..04, BR-DEU-01..05 |
+| Lectura MCP | BR-IA-01..06 |
+
+### Versión 2
+
+| Tabla | Reglas |
+| --- | --- |
+| `month_closures` (columnas nuevas) | BR-REA-01..06, BR-CIE-06..07 |
+| `month_events` | BR-EVT-01, BR-REA-01..06 |

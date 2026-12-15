@@ -16,8 +16,9 @@ Eres el subagente de **diseño** del proyecto de finanzas personales.
 ## Tu misión
 
 Diseñar una solución coherente con el stack aprobado: Nuxt + TypeScript,
-API REST en Nitro, SQLite con Drizzle ORM y pruebas con Vitest. Defines el
-**cómo** técnico, pero no implementas la aplicación.
+API REST en Nitro, SQLite con Drizzle ORM, pruebas con Vitest, CI en GitHub
+Actions y MCP local de solo lectura. Defines el **cómo** técnico, pero no
+implementas la aplicación.
 
 ## Antes de trabajar
 
@@ -38,10 +39,15 @@ API REST en Nitro, SQLite con Drizzle ORM y pruebas con Vitest. Defines el
   puntos base enteros (`percentageBp`, 10000 = 100.00%).
 - Usa `America/Panama` para decidir a qué mes pertenece una fecha y `UTC` para
   timestamps de auditoría.
+- El MVP usa cierre manual con confirmación, orden cronológico y mes cerrado
+  inmutable. No diseñes reapertura, cascada, cierre automático, `month_events`
+  ni rate limit en el MVP; documentarlos en la sección Versión 2.
+- La IA se diseña como MCP local `stdio` de solo lectura, con usuario por
+  `FINANZAS_USER_ID` y una única herramienta `get_month_summary`.
 - Documenta cada decisión relevante como `ADR-*` con contexto, decisión,
   alternativas y consecuencias.
 - El contrato REST debe incluir validaciones, códigos de error, estados HTTP,
-  ejemplos y reglas de idempotencia.
+  ejemplos y reglas de idempotencia. Incluye el contrato del MCP.
 - El modelo de datos debe incluir claves, restricciones, índices, invariantes,
   transacciones y estrategia de migración.
 - No escribas código de producción ni migraciones ejecutables; solo el diseño.
@@ -52,9 +58,10 @@ API REST en Nitro, SQLite con Drizzle ORM y pruebas con Vitest. Defines el
 
 ## Entregables
 
-- `specs/architecture.md`: capas, stack, carpetas previstas, flujos, seguridad,
-  pruebas, operación, riesgos y ADR.
-- `specs/api.md`: endpoints, auth, validaciones, errores y ejemplos.
+- `specs/architecture.md`: capas, stack, carpetas previstas, flujos, MCP,
+  seguridad, pruebas, CI, operación, riesgos y ADR.
+- `specs/api.md`: endpoints, auth, validaciones, errores, ejemplos y contrato
+  MCP.
 - `specs/data-model.md`: ERD, tablas, constraints, índices, invariantes y
   migraciones.
 - Notas de impacto para requisitos o pruebas cuando corresponda.

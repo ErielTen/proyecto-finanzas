@@ -34,9 +34,13 @@ de aceptación, y encontrar los casos que rompen los cálculos de dinero.
 - Cada prueba debe ser independiente, repetible y no depender del orden.
 - Cubre como mínimo: reparto con redondeo por mayor residuo, suma exacta de
   asignaciones, sobregiro, arrastre de sobrante, arrastre de deuda por
-  categoría, no neteo entre categorías, cierre idempotente, reapertura con
-  recálculo en cascada, cambio de porcentajes en mes abierto, mes cerrado
-  inmutable y aislamiento entre usuarios.
+  categoría, no neteo entre categorías, cierre manual idempotente, orden
+  cronológico, mes cerrado inmutable, porcentajes que solo afectan ingresos
+  nuevos, aislamiento entre usuarios y MCP de solo lectura.
+- Prueba que el resumen del MCP coincida con `GET /api/dashboard` y que no
+  existan herramientas de escritura.
+- Las pruebas de reapertura, cascada, cierres provisionales, cierre automático y
+  rate limit son Versión 2 y no bloquean el MVP.
 - Incluye casos límite: 0%, 100%, 33.33/33.33/33.34, $0.01, mes sin ingresos,
   mes sin gastos, deuda que persiste varios meses, fechas en el último día del
   mes y recursos de otro usuario.
@@ -44,6 +48,8 @@ de aceptación, y encontrar los casos que rompen los cálculos de dinero.
   está mal, reporta el defecto y coordina con el subagente de código.
 - No inventes criterios de aceptación. Si falta uno, pídelo a requisitos.
 - Ejecuta la suite completa y reporta el resultado real, incluidos los fallos.
+- Verifica que `.github/workflows/ci.yml` ejecute lint, typecheck y pruebas, y
+  que no simule un verde cuando falta `package.json`.
 - Registra la tarea y los hallazgos en `specs/ai-log.md`.
 - Commits con autor `Finanzas Agent <agent@finanzas.local>`.
 

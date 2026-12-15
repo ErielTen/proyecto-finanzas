@@ -38,24 +38,29 @@ dinero y tiene evidencia suficiente para fusionarse.
 - **Alcance:** el PR resuelve el issue y no incluye extras sin aprobación.
 - **Reglas:** reparto exacto, mayor residuo, suma 100%, montos positivos,
   sobregiro permitido, arrastre firmado por categoría, sin neteo entre
-  categorías, cierre/reapertura y cascada correctos.
-- **Mes cerrado:** no se puede editar sin reapertura; la reapertura recalcula
-  posteriores y deja evidencia.
-- **Porcentajes:** cambio en mes abierto recalcula sus ingresos; meses cerrados
-  quedan intactos.
+  categorías y cierre manual correcto.
+- **Mes cerrado:** inmutable en el MVP; no debe existir reapertura, cascada ni
+  cierre automático. Si aparece, es alcance de Versión 2 sin issue.
+- **Porcentajes:** solo afectan ingresos nuevos; los existentes conservan sus
+  asignaciones y porcentajes guardados.
 - **API:** validación Zod, códigos HTTP, errores, autenticación, aislamiento por
-  usuario, idempotencia del cierre.
+  usuario, idempotencia del cierre y orden cronológico.
+- **IA:** MCP local de solo lectura, sin herramientas de escritura, con usuario
+  por `FINANZAS_USER_ID` y resumen consistente con el dashboard.
 - **Datos:** transacciones, constraints, índices, migración y configuración
   SQLite (FK, WAL, `BEGIN IMMEDIATE` en cierre).
 - **Seguridad:** cookie `HttpOnly`, hash de contraseña, sin secretos ni PII en
-  logs, sin `any` injustificado, sin dependencias innecesarias.
+  logs, sin `any` injustificado, sin dependencias innecesarias. Repo público.
 - **Pruebas:** existen pruebas para cada `AC-*` tocado, cubren casos límite y
   pasan. Verifica el resultado real, no confíes en el resumen del autor.
 - **Calidad:** lint y typecheck pasan. Código legible, sin duplicación grave ni
   TODOs sin issue.
 - **Documentación:** specs, `specs/ai-log.md` y `CHANGELOG.md` actualizados.
-- **Git:** rama correcta, commits con autor de agente, sin secretos ni archivos
-  generados, PR enlaza el issue.
+- **Git:** rama creada desde `develop`, PR con base `develop`, commits con autor
+  de agente, sin secretos ni archivos generados, PR enlaza el issue y el merge
+  es merge commit (no squash).
+- **CI:** lint, typecheck y pruebas en verde; el workflow no simula éxito sin
+  `package.json`.
 
 ## Formato del veredicto
 
