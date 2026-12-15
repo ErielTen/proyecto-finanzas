@@ -1,8 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { credentialsSchema } from '../../server/schemas/auth'
-import { createSessionToken, verifySessionToken } from '../../server/utils/auth'
+import {
+  createSessionToken,
+  sessionCookieOptions,
+  verifySessionToken,
+} from '../../server/utils/auth'
 
 const originalSecret = process.env.NUXT_JWT_SECRET
+const originalNodeEnv = process.env.NODE_ENV
 
 afterEach(() => {
   if (originalSecret === undefined) {
@@ -10,6 +15,28 @@ afterEach(() => {
   } else {
     process.env.NUXT_JWT_SECRET = originalSecret
   }
+
+  if (originalNodeEnv === undefined) {
+    delete process.env.NODE_ENV
+  } else {
+    process.env.NODE_ENV = originalNodeEnv
+  }
+})
+
+describe('cookie de sesión', () => {
+  it('activa Secure fuera de development y test, incluso sin NODE_ENV', () => {
+    process.env.NODE_ENV = 'production'
+    expect(sessionCookieOptions().secure).toBe(true)
+
+    delete process.env.NODE_ENV
+    expect(sessionCookieOptions().secure).toBe(true)
+
+    process.env.NODE_ENV = 'development'
+    expect(sessionCookieOptions().secure).toBe(false)
+
+    process.env.NODE_ENV = 'test'
+    expect(sessionCookieOptions().secure).toBe(false)
+  })
 })
 
 describe('sesión JWT', () => {

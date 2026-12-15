@@ -19,7 +19,7 @@ function getSecret(): Uint8Array {
   return secret
 }
 
-function cookieOptions() {
+export function sessionCookieOptions() {
   const isLocal = process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test'
 
   return {
@@ -56,13 +56,13 @@ export async function verifySessionToken(token: string): Promise<string> {
 
 export function setSessionCookie(event: H3Event, token: string): void {
   setCookie(event, SESSION_COOKIE, token, {
-    ...cookieOptions(),
+    ...sessionCookieOptions(),
     maxAge: SESSION_MAX_AGE,
   })
 }
 
 export function clearSessionCookie(event: H3Event): void {
-  deleteCookie(event, SESSION_COOKIE, cookieOptions())
+  deleteCookie(event, SESSION_COOKIE, sessionCookieOptions())
 }
 
 export async function requireUser(event: H3Event): Promise<PublicUser> {
