@@ -119,10 +119,16 @@ describe('API de autenticación', async () => {
   })
 
   it('rechaza email duplicado sin distinguir mayúsculas', async () => {
+    const countUsers = () =>
+      (getSqlite().prepare('SELECT COUNT(*) AS count FROM users').get() as { count: number })
+        .count
+    const before = countUsers()
+
     const response = await postCredentials('ANA@example.com', 'secreto123')
 
     expect(response.status).toBe(409)
     expect((response.body as ErrorBody).error.code).toBe('EMAIL_ALREADY_EXISTS')
+    expect(countUsers()).toBe(before)
   })
 
   it('valida email y contraseña con 422 VALIDATION_ERROR', async () => {
@@ -182,6 +188,37 @@ describe('API de autenticación', async () => {
     })
     expect(tampered.status).toBe(401)
     expect((tampered.body as ErrorBody).error.code).toBe('UNAUTHENTICATED')
+  })
+
+  it('aisla las sesiones de dos usuarios', async () => {
+    const loginA = await request('/api/auth/login', {
+      method: 'POST',
+      body: { email: 'ana@example.com', password: 'secreto123' },
+    })
+    const cookieA = sessionCookie(loginA.setCookie)
+
+    const registerB = await postCredentials('luis@example.com', 'otraClave123')
+    expect(registerB.status).toBe(201)
+    const cookieB = sessionCookie(registerB.setCookie)
+
+    const meA = await request('/api/auth/me', { headers: { cookie: cookieA } })
+    const meB = await request('/api/auth/me', { headers: { cookie: cookieB } })
+
+    expect(meA.status).toBe(200)
+    expect(meB.status).toBe(200)
+    expect((meA.body as { user: { email: string } }).user.email).toBe('ana@example.com')
+    expect((meB.body as { user: { email: string } }).user.email).toBe('luis@example.com')
+  })
+
+  it('responde 400 BAD_REQUEST ante JSON mal formado', async () => {
+    const response = await request('/api/auth/register', {
+      method: 'POST',
+      body: '{',
+      headers: { 'content-type': 'application/json' },
+    })
+
+    expect(response.status).toBe(400)
+    expect((response.body as ErrorBody).error.code).toBe('BAD_REQUEST')
   })
 
   it('responde 415 si el registro no envía application/json', async () => {

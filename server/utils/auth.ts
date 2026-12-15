@@ -6,26 +6,26 @@ import { unauthenticated } from './errors'
 
 const SESSION_COOKIE = 'finanzas_session'
 const SESSION_MAX_AGE = 7 * 24 * 60 * 60
-const DEV_SECRET = 'dev-only-secret-change-me-32-bytes!!'
+const MIN_SECRET_BYTES = 32
 
 function getSecret(): Uint8Array {
   const configured = process.env.NUXT_JWT_SECRET
-  if (configured && configured.length >= 32) {
-    return new TextEncoder().encode(configured)
+  const secret = configured ? new TextEncoder().encode(configured) : new Uint8Array()
+
+  if (secret.length < MIN_SECRET_BYTES) {
+    throw new Error('NUXT_JWT_SECRET debe configurarse con al menos 32 bytes')
   }
 
-  if (process.env.NODE_ENV === 'production') {
-    throw new Error('NUXT_JWT_SECRET debe tener al menos 32 caracteres en producción')
-  }
-
-  return new TextEncoder().encode(DEV_SECRET)
+  return secret
 }
 
 function cookieOptions() {
+  const isLocal = process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test'
+
   return {
     httpOnly: true,
     sameSite: 'lax' as const,
-    secure: process.env.NODE_ENV === 'production',
+    secure: !isLocal,
     path: '/',
   }
 }
@@ -39,8 +39,10 @@ export async function createSessionToken(userId: string): Promise<string> {
 }
 
 export async function verifySessionToken(token: string): Promise<string> {
+  const secret = getSecret()
+
   try {
-    const { payload } = await jwtVerify(token, getSecret(), {
+    const { payload } = await jwtVerify(token, secret, {
       algorithms: ['HS256'],
     })
     if (typeof payload.sub !== 'string') {
