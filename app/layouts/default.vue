@@ -1,7 +1,10 @@
 <script setup lang="ts">
 const auth = useAuth()
 
-const links = [{ to: '/', label: 'Dashboard' }]
+const links = [
+  { to: '/', label: 'Dashboard' },
+  { to: '/categories', label: 'Categorías' },
+]
 
 async function handleLogout() {
   await auth.logout()
