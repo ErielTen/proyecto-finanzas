@@ -36,6 +36,9 @@ versionado semántico cuando existan releases.
 - Base ejecutable del MVP: Nuxt 4 + TypeScript, Nuxt UI + Tailwind, SQLite con
   Drizzle, migración inicial de siete tablas, scripts de calidad, utilidades de
   fechas/dinero y prueba de humo de base de datos.
+- Autenticación del MVP: registro, login, logout y sesión con cookie `HttpOnly`,
+  hash bcrypt, categorías iniciales 50/30/20, pantallas de acceso y pruebas de
+  API.
 
 ### Changed
 

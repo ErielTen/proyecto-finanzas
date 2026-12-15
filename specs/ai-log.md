@@ -376,3 +376,68 @@ pruebas de humo y CI capaz de ejecutar lint, typecheck y pruebas.
 - `README.md` y `AGENTS.md` aún describen la fase 0; se actualizarán en el issue
   de documentación final (#10).
 - La CI con Node 22 debe verificarse en el PR de esta rama.
+
+---
+
+## AI-006 - Autenticación con sesión, registro y categorías iniciales
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-15 |
+| Issue | #4 |
+| Agente | `codigo` (orquestador principal) |
+| Rama | `feat/4-auth` |
+| Commits | `fd50a20` y esta entrada |
+| Estado | Terminado, pendiente de PR y revisión |
+
+### Tarea
+
+Implementar el registro, login, logout y sesión con JWT en cookie `HttpOnly`,
+incluyendo el registro atómico de las tres categorías iniciales y las pantallas
+de acceso.
+
+### Archivos
+
+- `server/schemas/auth.ts`, `server/services/auth.ts`
+- `server/utils/auth.ts`, `server/utils/http.ts`
+- `server/api/auth/register.post.ts`, `login.post.ts`, `logout.post.ts`,
+  `me.get.ts`
+- `app/composables/useAuth.ts`, `app/utils/api-error.ts`,
+  `app/middleware/auth.global.ts`
+- `app/pages/login.vue`, `app/pages/register.vue`, `app/pages/index.vue`,
+  `app/layouts/default.vue`
+- `tests/api/auth.test.ts`
+
+### Decisiones
+
+- Sesión con JWT HS256 de 7 días en cookie `finanzas_session`, `HttpOnly`,
+  `SameSite=Lax`, `Path=/` y `Secure` en producción.
+- Contraseñas con bcrypt costo 12; se valida el máximo de 72 bytes UTF-8 antes
+  de hashear.
+- El registro se ejecuta en una transacción que crea el usuario y las categorías
+  `Necesidades` (5000 bp), `Gustos` (3000 bp) y `Ahorro` (2000 bp).
+- `NUXT_JWT_SECRET` debe tener al menos 32 caracteres en producción; en
+  desarrollo se usa un secreto local de respaldo.
+- El middleware global redirige a `/login` sin sesión y a `/` si un usuario
+  autenticado visita login o registro.
+- Las rutas de auth no registran contraseñas, tokens ni emails completos.
+- El PR supera las ~400 líneas porque incluye backend, UI y pruebas del mismo
+  issue; se justifica en el PR.
+
+### Pruebas
+
+- `npm run lint`: sin errores.
+- `npm run typecheck`: sin errores.
+- `npm run test`: 6 archivos, 27 pruebas aprobadas.
+- `npm run test:api`: 2 archivos, 10 pruebas aprobadas.
+- `npm run build`: compilación de producción correcta.
+- Se cubren registro, email duplicado sin distinguir mayúsculas, validación
+  422, hash bcrypt, cookie, login, logout, `me`, credenciales inválidas, token
+  manipulado y `415` por tipo de contenido.
+
+### Riesgos y pendientes
+
+- El JWT no se revoca en el servidor al hacer logout; la cookie se elimina y el
+  token sigue siendo válido hasta expirar (aceptado en el MVP).
+- La sesión se guarda en cookie sin `Secure` en desarrollo local.
+- Falta abrir el PR, esperar CI y revisión del subagente `revisor`.
