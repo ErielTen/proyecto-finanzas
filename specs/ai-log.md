@@ -241,3 +241,59 @@ público y registrar contradicciones.
   de auditoría; la trazabilidad queda en el cierre y los logs.
 - **Historial:** `AI-001` (D-04, D-05, D-07, D-13, D-15) y `AI-002` (repo
   privado) quedan supersedidos por esta entrada; no se reescriben.
+
+---
+
+## AI-004 — Publicación del repositorio y creación de develop
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-15 |
+| Issue | #1 y #2 |
+| Agente | Orquestador principal con decisiones del usuario |
+| Rama | `main`; `develop` se crea al final |
+| Commits | `a17f3d2`, `4fbf1d2`, `d50bea5` y esta entrada |
+| Estado | Terminado |
+
+### Tarea
+
+Cerrar la publicación pendiente de `AI-003`: reescribir la autoría del historial
+para eliminar el correo personal, publicar `main` sin exponerlo, cambiar la
+visibilidad del repositorio a pública y crear `develop` desde `main`.
+
+### Archivos
+
+- `specs/ai-log.md` (esta entrada)
+- `CHANGELOG.md`
+
+### Decisiones
+
+- Los tres commits existentes se reescribieron con autor y committer
+  `Finanzas Agent <agent@finanzas.local>` mediante `git filter-branch`.
+- Se creó un respaldo temporal fuera del repositorio antes de reescribir.
+- El `push` de `main` se hizo con `--force-with-lease` mientras el repositorio
+  seguía privado.
+- Se eliminaron `refs/original`, se expiró el reflog y se ejecutó `git gc` para
+  que el historial local solo conserve la autoría del agente.
+- La visibilidad pública se cambió después de verificar que las ramas ya no
+  exponían el correo personal.
+- `develop` se crea desde `main` al finalizar esta entrada y no tiene commits
+  propios.
+
+### Pruebas
+
+- `git log --all` y la API de GitHub muestran solo
+  `agent@finanzas.local` como autor y committer.
+- `git status` limpio y `main` sincronizado con `origin/main`.
+- `gh repo view` confirma visibilidad `PUBLIC` y rama por defecto `main`.
+- `develop` se publica desde el mismo commit de `main`; se verifica con
+  `gh api repos/ErielTen/proyecto-finanzas/branches`.
+
+### Riesgos y pendientes
+
+- Un `force-push` invalida clones locales anteriores; hay que volver a clonar.
+- GitHub puede conservar objetos no alcanzables por un tiempo. No aparecen en
+  las ramas, pero una purga total requeriría soporte de GitHub o recrear el
+  repositorio.
+- El respaldo temporal con el historial anterior debe eliminarse al terminar.
+- `AI-003` queda como registro histórico de la tarea; esta entrada la cierra.

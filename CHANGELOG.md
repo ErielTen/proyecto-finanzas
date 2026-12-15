@@ -53,8 +53,9 @@ versionado semántico cuando existan releases.
 
 - Fase 0: no hay código de aplicación, `package.json`, base de datos ni pruebas
   ejecutables.
-- El commit inicial `b6f44bc` y el commit `5713352` usan la identidad Git del
-  usuario y ya están publicados en `main`.
-- La visibilidad del repositorio y el historial con correo personal requieren
-  una decisión antes de declarar el repositorio público.
+- El historial de `main` se reescribió para usar `Finanzas Agent` como autor y
+  committer, sin el correo personal.
+- El repositorio es público; `main` se publicó con `--force-with-lease` antes de
+  cambiar la visibilidad.
+- La rama de integración es `develop`, creada desde `main`.
 - Se conserva `specs/architecture-original.png` sin cambios.
