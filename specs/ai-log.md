@@ -297,3 +297,82 @@ visibilidad del repositorio a pública y crear `develop` desde `main`.
   repositorio.
 - El respaldo temporal con el historial anterior debe eliminarse al terminar.
 - `AI-003` queda como registro histórico de la tarea; esta entrada la cierra.
+
+---
+
+## AI-005 - Base Nuxt, SQLite/Drizzle y CI ejecutable
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-15 |
+| Issue | #3 |
+| Agente | `codigo` (orquestador principal) |
+| Rama | `chore/3-base-proyecto` |
+| Commits | `d434ca3`, `f549b9a` y commit final de revisión |
+| Estado | Terminado |
+
+### Tarea
+
+Crear la base ejecutable del proyecto: Nuxt + TypeScript, Nuxt UI + Tailwind,
+SQLite con Drizzle, migración inicial del MVP, scripts de calidad, página base,
+pruebas de humo y CI capaz de ejecutar lint, typecheck y pruebas.
+
+### Archivos
+
+- `package.json`, `package-lock.json`, `nuxt.config.ts`, `tsconfig.json`
+- `eslint.config.mjs`, `vitest.config.ts`, `drizzle.config.ts`, `.env.example`
+- `app/app.vue`, `app/error.vue`, `app/layouts/default.vue`,
+  `app/pages/index.vue`, `app/assets/css/main.css`
+- `server/database/schema.ts`, `server/database/migrate.ts`,
+  `server/database/migrations/0000_first_dark_phoenix.sql`
+- `server/utils/database.ts`, `server/utils/errors.ts`
+- `shared/domain/dates.ts`, `shared/domain/money.ts`
+- `tests/unit/database.test.ts`, `tests/unit/money.test.ts`,
+  `tests/unit/dates.test.ts`
+- `tests/api/errors.test.ts`, `tests/mcp/readonly.test.ts`
+
+### Decisiones
+
+- Nuxt `4.7.1`, Nuxt UI `4.13.2`, Tailwind `4.3.5`, Vue `3.5.47`.
+- TypeScript se fijó en `5.9.3`: TypeScript 7.0.2 es incompatible con
+  `vue-tsc 3.4.1` y con `@nuxt/eslint` en este entorno.
+- Se usa `better-sqlite3 13.2.0` con `foreign_keys=ON`, `journal_mode=WAL` y
+  `busy_timeout=5000`.
+- El esquema Drizzle replica las siete tablas del MVP, checks, índices y la
+  unicidad de nombre de categoría con `COLLATE NOCASE`.
+- `postinstall` ejecuta `nuxt prepare` para que ESLint y el typecheck funcionen
+  tras `npm ci`.
+- Se agregó un override de `tar` a `^8.1.8` para eliminar la vulnerabilidad alta
+  transitiva de herramientas de build.
+- La app usa `ssr: false` para simplificar la sesión por cookie en el MVP local.
+
+### Correcciones de revisión
+
+- Se corrigió el contrato de errores: `400 BAD_REQUEST`, `401 UNAUTHENTICATED`,
+  `401 INVALID_CREDENTIALS`, `422 VALIDATION_ERROR` y `details[].field`.
+- Se eliminó el helper `403 FORBIDDEN`; los recursos ajenos responderán `404`.
+- Se agregaron `PRAGMA synchronous = NORMAL`, `withTransaction` y
+  `withImmediateTransaction`.
+- `allocateIncome` valida rango individual de porcentajes y límite de monto.
+- Se removió el script `mcp` porque el servidor aún no existe; se restauraron
+  `test:api` y `test:mcp` con pruebas de humo reales en sus carpetas.
+- Se agregaron pruebas de dinero, fechas, transacciones, `synchronous`,
+  contrato de errores HTTP y SQLite de solo lectura.
+- Se agregó `FINANZAS_USER_ID` comentado en `.env.example`.
+
+### Pruebas
+
+- `npm run lint`: sin errores.
+- `npm run typecheck`: sin errores.
+- `npm run test`: 5 archivos, 20 pruebas aprobadas.
+- `npm run build`: compilación de producción correcta.
+- `npm run db:migrate`: migración aplicada sobre `data/finanzas.db`.
+
+### Riesgos y pendientes
+
+- Quedan 13 vulnerabilidades moderadas transitivas de build (`esbuild` vía
+  `drizzle-kit` y `minimatch` vía `nitropack`/`archiver`); no hay vulnerabilidad
+  alta tras el override de `tar`. No se fuerza una bajada de versión de Nuxt.
+- `README.md` y `AGENTS.md` aún describen la fase 0; se actualizarán en el issue
+  de documentación final (#10).
+- La CI con Node 22 debe verificarse en el PR de esta rama.
