@@ -33,6 +33,9 @@ versionado semántico cuando existan releases.
 - Registro de tareas en `specs/ai-log.md` (`AI-001`, `AI-002` y `AI-003`).
 - README con alcance, stack, arquitectura, reglas, flujo, subagentes y variables
   de entorno.
+- Base ejecutable del MVP: Nuxt 4 + TypeScript, Nuxt UI + Tailwind, SQLite con
+  Drizzle, migración inicial de siete tablas, scripts de calidad, utilidades de
+  fechas/dinero y prueba de humo de base de datos.
 
 ### Changed
 
@@ -51,8 +54,8 @@ versionado semántico cuando existan releases.
 
 ### Notes
 
-- Fase 0: no hay código de aplicación, `package.json`, base de datos ni pruebas
-  ejecutables.
+- Fase 0 completada. La base de código ya existe; el CI ejecuta lint, typecheck
+  y pruebas cuando `package.json` está presente.
 - El historial de `main` se reescribió para usar `Finanzas Agent` como autor y
   committer, sin el correo personal.
 - El repositorio es público; `main` se publicó con `--force-with-lease` antes de
