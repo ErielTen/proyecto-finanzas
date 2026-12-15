@@ -109,3 +109,50 @@ se puede cerrar un mes posterior mientras un mes anterior reabierto siga abierto
 - Confirmar con el usuario los supuestos menores si cambia el alcance.
 - Implementar `package.json` y los scripts de calidad antes de exigir
   `npm run lint`, `npm run typecheck` y `npm run test`.
+
+---
+
+## AI-002 — Commit inicial y repositorio remoto
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-15 |
+| Issue | `bootstrap` (primer commit sin issues) |
+| Agente | Orquestador principal, a pedido del usuario |
+| Rama | `main` (renombrada desde `master`) |
+| Commits | `b6f44bc` (commit inicial) |
+| Estado | Terminado |
+
+### Tarea
+
+Renombrar la rama local a `main`, agregar `.gitignore`, crear el commit inicial
+con la identidad Git del usuario, crear el repositorio privado
+`proyecto-finanzas` en GitHub y publicar `main`.
+
+### Archivos
+
+- `.gitignore`
+- `specs/ai-log.md`
+- Todo el contenido de la fase 0 ya registrado en AI-001.
+
+### Decisiones
+
+- El commit y el push usan la identidad Git configurada por el usuario, sin
+  autor de agente.
+- El repositorio se creó privado en la cuenta autenticada de `gh`, con `main`
+  como rama por defecto.
+- `.gitignore` excluye dependencias, artefactos de Nuxt, variables de entorno,
+  SQLite local, cobertura, logs y archivos de editor.
+
+### Pruebas
+
+- `git status` limpio y `main` siguiendo a `origin/main`.
+- `git log` muestra el commit inicial con autoría del usuario.
+- `gh repo view` confirma visibilidad privada y rama por defecto `main`.
+- Búsqueda de patrones de secretos en los archivos versionados sin hallazgos.
+
+### Riesgos y pendientes
+
+- Configurar CI, `package.json` y scripts de calidad en la fase 1.
+- Evaluar protección de rama y revisión obligatoria en GitHub.
+- No hay issue de GitHub porque esta tarea es el bootstrap del repositorio.
