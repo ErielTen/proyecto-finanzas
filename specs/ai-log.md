@@ -441,3 +441,63 @@ de acceso.
   token sigue siendo válido hasta expirar (aceptado en el MVP).
 - La sesión se guarda en cookie sin `Secure` en desarrollo local.
 - Falta abrir el PR, esperar CI y revisión del subagente `revisor`.
+
+---
+
+## AI-007 - Corrección de revisión del PR de autenticación
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-15 |
+| Issue | #4, con aclaración de alcance en #6 y #7 |
+| Agente | `codigo` (orquestador principal) con revisión del subagente `revisor` |
+| Rama | `feat/4-auth` |
+| Commits | `6fddfcd` y esta entrada |
+| Estado | Terminado, pendiente de nueva revisión y CI |
+
+### Tarea
+
+Atender los dos hallazgos importantes de la revisión del PR #12 sin ampliar el
+alcance funcional del MVP.
+
+### Archivos
+
+- `server/utils/auth.ts`, `.env.example`
+- `tests/api/auth.test.ts`, `tests/unit/auth.test.ts`
+- `specs/ai-log.md` (esta entrada)
+
+### Decisiones
+
+- Se eliminó el secreto JWT de respaldo versionado. `NUXT_JWT_SECRET` es
+  obligatorio y debe tener al menos 32 bytes UTF-8; la autenticación falla
+  cerrada si falta o es corto.
+- `Secure` se activa por defecto y solo se desactiva cuando `NODE_ENV` es
+  `development` o `test`; un servidor compilado sin entorno explícito no emite
+  cookies sin `Secure`.
+- `.env.example` deja el secreto vacío y documenta cómo generar uno; no se
+  commitea ningún valor utilizable.
+- `verifySessionToken` resuelve el secreto fuera del `try` para que un error de
+  configuración no se oculte como `401`.
+- Se agregó una prueba de aislamiento de sesión entre dos usuarios mediante
+  `/api/auth/me`; el aislamiento de recursos ajenos con `404` y `AC-VAL-03` se
+  verifican en los issues de recursos (#6/#7/#8), porque sus endpoints aún no
+  existen. El cuerpo del issue #4 y los alcances de #6/#7 se actualizaron para
+  dejar constancia.
+- Se amplió la cobertura de contraseña a la frontera exacta de 72 bytes UTF-8,
+  email duplicado sin crear otro usuario, JSON malformado (`400 BAD_REQUEST`) y
+  token firmado con otro secreto.
+
+### Pruebas
+
+- `npm run lint`: sin errores.
+- `npm run typecheck`: sin errores.
+- `npm run test`: 7 archivos, 34 pruebas aprobadas.
+- `npm run build`: compilación de producción correcta.
+- CI del PR #12 pendiente de re-ejecutar sobre el nuevo commit.
+
+### Riesgos y pendientes
+
+- El JWT sigue sin revocación en el servidor al hacer logout; aceptado en el
+  MVP.
+- Falta actualizar el cuerpo del PR, hacer push del nuevo commit, esperar CI y
+  obtener nueva revisión del subagente `revisor`.
