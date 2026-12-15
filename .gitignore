@@ -1,0 +1,35 @@
+# Dependencias
+node_modules/
+
+# Nuxt / Nitro
+.nuxt/
+.output/
+.nitro/
+.cache/
+dist/
+
+# Variables de entorno
+.env
+.env.*
+!.env.example
+
+# SQLite local
+data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Pruebas y registros
+coverage/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+
+# Sistema operativo y editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
