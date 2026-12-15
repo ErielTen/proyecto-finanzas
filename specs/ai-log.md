@@ -501,3 +501,56 @@ alcance funcional del MVP.
   MVP.
 - Falta actualizar el cuerpo del PR, hacer push del nuevo commit, esperar CI y
   obtener nueva revisión del subagente `revisor`.
+
+---
+
+## AI-008 - Trazabilidad de criterios diferidos y cookie Secure
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-15 |
+| Issue | #4, con actualización de #5 y #8 |
+| Agente | `codigo` (orquestador principal) con segunda revisión del subagente `revisor` |
+| Rama | `feat/4-auth` |
+| Commits | `00decc8` y esta entrada |
+| Estado | Terminado, pendiente de push, CI y tercera revisión |
+
+### Tarea
+
+Cerrar la trazabilidad incompleta de los criterios diferidos a los issues de
+recursos y cubrir explícitamente el flag `Secure` de la cookie.
+
+### Archivos
+
+- `server/utils/auth.ts`, `tests/unit/auth.test.ts`
+- `specs/ai-log.md` (esta entrada)
+- Cuerpos de issues #4, #5 y #8 en GitHub
+- Cuerpo del PR #12 en GitHub
+
+### Decisiones
+
+- `AC-AUTH-03` de sesión queda verificado en #4; el `404` de recursos ajenos se
+  distribuye así: #5 ingresos, #6 categorías, #7 gastos, #8 meses y cierres.
+- `AC-VAL-03` de UUID mal formado queda en #5 (ingresos) y #7 (gastos), que sí
+  reciben UUID; no aplica a #8 porque `:month` es `YYYY-MM`.
+- El issue #4, el PR #12 y los issues #5/#6/#7/#8 quedan alineados con esas
+  referencias.
+- `AI-007` se conserva como registro histórico aunque su estado haya quedado
+  desactualizado; esta entrada registra el estado posterior.
+- Se exporta `sessionCookieOptions` para probar que `Secure` está activo en
+  producción, con `NODE_ENV` ausente o con valores distintos de `development` y
+  `test`, y desactivado en desarrollo y pruebas.
+
+### Pruebas
+
+- `npm run lint`: sin errores.
+- `npm run typecheck`: sin errores.
+- `npm run test`: 7 archivos, 35 pruebas aprobadas.
+- `npm run build`: compilación de producción correcta.
+
+### Riesgos y pendientes
+
+- Falta hacer push de los commits nuevos, esperar CI y obtener nueva revisión
+  del subagente `revisor` antes del merge.
+- El JWT sigue sin revocación en el servidor al hacer logout; aceptado en el
+  MVP.
