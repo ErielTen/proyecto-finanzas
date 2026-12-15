@@ -605,3 +605,68 @@ merge a `develop`.
 - Siguiente tarea funcional: issue #6 (categorías y porcentajes), luego #5
   (ingresos), #7 (gastos), #8 (cierre), #9 (dashboard), #2 (MCP) y #10
   (documentación/demo).
+
+---
+
+## AI-010 - Categorías y porcentajes editables
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-15 |
+| Issue | #6 |
+| Agente | `codigo` (orquestador principal) |
+| Rama | `feat/6-categorias` |
+| Commits | `e17534c` y esta entrada |
+| Estado | Terminado, pendiente de PR y revisión |
+
+### Tarea
+
+Implementar `GET /api/categories` y `PUT /api/categories` con validación de
+exactamente tres categorías propias, nombres únicos de 1 a 40 caracteres,
+porcentajes entre 0 y 10000 bp, suma exacta de 10000 bp, actualización atómica y
+pantalla de configuración con indicador de suma.
+
+### Archivos
+
+- `server/schemas/categories.ts`, `server/services/categories.ts`
+- `server/api/categories.get.ts`, `server/api/categories.put.ts`
+- `app/pages/categories.vue`, `app/layouts/default.vue`
+- `tests/api/categories.test.ts`
+
+### Decisiones
+
+- El esquema Zod valida estructura, UUID de IDs, 3 elementos, IDs no repetidos,
+  nombres recortados de 1 a 40 y rango de puntos base; los errores de forma son
+  `422 VALIDATION_ERROR`.
+- La suma distinta de 10000 bp responde `422 PERCENTAGES_SUM_INVALID`; nombres
+  duplicados sin distinguir mayúsculas responden `409
+  CATEGORY_NAME_ALREADY_EXISTS`; un ID ajeno responde `404 NOT_FOUND`.
+- La actualización se ejecuta en `withImmediateTransaction` y no toca ingresos,
+  asignaciones ni saldos de cierres.
+- La UI convierte porcentajes con enteros (sin flotantes), bloquea el guardado
+  si la suma no es exactamente 100.00% o los nombres no son válidos y muestra
+  el total en tiempo real.
+- El issue #6 se actualizó para dejar explícito que la creación de ingresos
+  nuevos con los porcentajes vigentes se verifica en #5; aquí se verifica la
+  inmutabilidad de datos existentes y el reparto de dominio con los porcentajes
+  nuevos.
+
+### Pruebas
+
+- `npm run lint`: sin errores.
+- `npm run typecheck`: sin errores.
+- `npm run test`: 8 archivos, 43 pruebas aprobadas.
+- `npm run build`: compilación de producción correcta.
+- Cobertura: GET ordenado, 401 sin sesión, 2/4 categorías, IDs repetidos, suma
+  9999/10001, negativos, valor >10000, nombres duplicados con mayúsculas y
+  espacios, ID ajeno sin escritura, actualización válida con nombres recortados,
+  asignaciones y saldos cerrados intactos, y `allocateIncome` con los nuevos
+  porcentajes.
+- El PR supera ~400 líneas porque incluye backend, UI y pruebas del mismo corte
+  vertical; se justifica en el PR.
+
+### Riesgos y pendientes
+
+- La creación de ingresos nuevos y su reparto por API quedan en #5; ya se probó
+  el dominio `allocateIncome` con los porcentajes nuevos.
+- Falta abrir el PR, esperar CI y revisión del subagente `revisor`.
