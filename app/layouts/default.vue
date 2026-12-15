@@ -1,11 +1,12 @@
 <script setup lang="ts">
-const links = [
-  { to: '/', label: 'Dashboard' },
-  { to: '/categories', label: 'Categorías' },
-  { to: '/incomes', label: 'Ingresos' },
-  { to: '/expenses', label: 'Gastos' },
-  { to: '/months', label: 'Meses' },
-]
+const auth = useAuth()
+
+const links = [{ to: '/', label: 'Dashboard' }]
+
+async function handleLogout() {
+  await auth.logout()
+  await navigateTo('/login')
+}
 </script>
 
 <template>
@@ -15,7 +16,7 @@ const links = [
         <NuxtLink to="/" class="text-lg font-semibold text-emerald-700">
           Finanzas
         </NuxtLink>
-        <nav class="flex flex-wrap gap-1 text-sm">
+        <nav v-if="auth.user.value" class="flex flex-wrap gap-1 text-sm">
           <NuxtLink
             v-for="link in links"
             :key="link.to"
@@ -26,6 +27,16 @@ const links = [
             {{ link.label }}
           </NuxtLink>
         </nav>
+        <div v-if="auth.user.value" class="ml-auto flex items-center gap-3 text-sm">
+          <span class="text-slate-600">{{ auth.user.value.email }}</span>
+          <button
+            type="button"
+            class="rounded-md border border-slate-300 px-3 py-1.5 text-slate-700 hover:bg-slate-100"
+            @click="handleLogout"
+          >
+            Cerrar sesión
+          </button>
+        </div>
       </div>
     </header>
     <main class="mx-auto max-w-6xl px-4 py-8">
