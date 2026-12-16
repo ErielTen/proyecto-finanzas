@@ -1068,3 +1068,54 @@ protección de meses cerrados.
   afectar el resultado.
 - Siguiente tarea funcional: issue #8 (cierre), luego #9 (dashboard), #2 (MCP)
   y #10 (documentación/demo).
+
+---
+
+## AI-018 - Cierre del PR de gastos y del issue #7
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-16 |
+| Issue | #7 |
+| Agente | `codigo` (orquestador principal) con revisión del subagente `revisor` |
+| Rama | `docs/7-cierre-gastos` (registro posterior al merge de `feat/7-gastos`) |
+| Commits | `b67bb0f` (merge commit) y `9fdbc9c` (último commit del PR) |
+| Estado | Terminado |
+
+### Tarea
+
+Registrar el cierre real del PR #18 y del issue #7 tras la revisión final y el
+merge a `develop`.
+
+### Archivos
+
+- `specs/ai-log.md` (esta entrada)
+
+### Decisiones
+
+- El subagente `revisor` emitió veredicto final `APROBADO` sin bloqueantes,
+  importantes ni sugerencias sobre el head `9fdbc9c`.
+- El PR #18 se fusionó con merge commit `b67bb0f`; la rama `feat/7-gastos` se
+  eliminó en remoto.
+- GitHub mantuvo el issue #7 abierto tras el merge a `develop`; se cerró
+  manualmente tras verificar el CI de `develop`.
+- Las entradas `AI-017` y previas se conservan sin reescribir.
+- El alcance contable del dashboard quedó diferido al issue #9: este PR verifica
+  persistencia de gastos, sobregiro aceptado, aislamiento por categoría y cambio
+  de categoría en los registros.
+
+### Pruebas
+
+- CI de `develop` tras el merge: run `49819935075` en verde (`Comprobar
+  proyecto` y `Lint, tipos y pruebas`).
+- Última ejecución local en la rama: lint y typecheck sin errores, 10 archivos y
+  66 pruebas aprobadas, build de producción correcto.
+
+### Riesgos y pendientes
+
+- `AC-GAS-02`, `AC-GAS-03` y `AC-GAS-04` respecto al disponible y la deuda se
+  verificarán en el issue #9 cuando exista `GET /api/dashboard`.
+- La advertencia de deprecación de Node 20 en las actions de CI sigue sin
+  afectar el resultado.
+- Siguiente tarea funcional: issue #8 (cierre), luego #9 (dashboard), #2 (MCP)
+  y #10 (documentación/demo).
