@@ -1,10 +1,14 @@
+import { randomUUID } from 'node:crypto'
 import { and, eq } from 'drizzle-orm'
+import { z } from 'zod'
 import { categories } from '../database/schema'
 import type { CategoryUpdateInput } from '../schemas/categories'
 import { nowIso } from '../../shared/domain/dates'
 import { BASIS_POINTS_TOTAL } from '../../shared/domain/money'
 import { getDb, withImmediateTransaction } from '../utils/database'
-import { conflict, notFound, unprocessable } from '../utils/errors'
+import { badRequest, conflict, notFound, unprocessable } from '../utils/errors'
+
+const categoryIdSchema = z.string().uuid()
 
 export interface CategoryView {
   id: string
@@ -44,20 +48,10 @@ export function updateCategories(
   userId: string,
   items: CategoryUpdateInput[],
 ): CategoriesResponse {
-  const sumPercentageBp = items.reduce((total, item) => total + item.percentageBp, 0)
-  if (sumPercentageBp !== BASIS_POINTS_TOTAL) {
-    throw unprocessable(
-      'PERCENTAGES_SUM_INVALID',
-      'Los porcentajes deben sumar exactamente 100%',
-    )
-  }
-
-  const normalizedNames = items.map((item) => item.name.toLowerCase())
-  if (new Set(normalizedNames).size !== items.length) {
-    throw conflict(
-      'CATEGORY_NAME_ALREADY_EXISTS',
-      'Los nombres de las categorías deben ser únicos',
-    )
+  for (const item of items) {
+    if (!categoryIdSchema.safeParse(item.id).success) {
+      throw badRequest('ID de categoría inválido')
+    }
   }
 
   return withImmediateTransaction(() => {
@@ -67,8 +61,45 @@ export function updateCategories(
       throw notFound('Categoría no encontrada')
     }
 
+    const sumPercentageBp = items.reduce((total, item) => total + item.percentageBp, 0)
+    if (sumPercentageBp !== BASIS_POINTS_TOTAL) {
+      throw unprocessable(
+        'PERCENTAGES_SUM_INVALID',
+        'Los porcentajes deben sumar exactamente 100%',
+      )
+    }
+
+    const normalizedNames = items.map((item) => item.name.toLowerCase())
+    if (new Set(normalizedNames).size !== items.length) {
+      throw conflict(
+        'CATEGORY_NAME_ALREADY_EXISTS',
+        'Los nombres de las categorías deben ser únicos',
+      )
+    }
+
     const db = getDb()
     const updatedAt = nowIso()
+    const temporaryNames: string[] = []
+    const usedNames = new Set([
+      ...ownCategories.map((category) => category.name.toLowerCase()),
+      ...normalizedNames,
+    ])
+    for (let index = 0; index < items.length; index += 1) {
+      let temporaryName = `__tmp_${randomUUID().replaceAll('-', '')}`
+      while (usedNames.has(temporaryName)) {
+        temporaryName = `__tmp_${randomUUID().replaceAll('-', '')}`
+      }
+      usedNames.add(temporaryName)
+      temporaryNames.push(temporaryName)
+    }
+
+    items.forEach((item, index) => {
+      db.update(categories)
+        .set({ name: temporaryNames[index]!, updatedAt })
+        .where(and(eq(categories.id, item.id), eq(categories.userId, userId)))
+        .run()
+    })
+
     for (const item of items) {
       db.update(categories)
         .set({

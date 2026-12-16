@@ -11,7 +11,7 @@ const categoryNameSchema = z
   )
 
 export const categoryUpdateSchema = z.object({
-  id: z.string().uuid('ID de categoría inválido'),
+  id: z.string().min(1, 'ID de categoría inválido'),
   name: categoryNameSchema,
   percentageBp: z
     .number()

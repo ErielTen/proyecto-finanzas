@@ -285,6 +285,7 @@ describe('API de categorías', async () => {
     const foreignId = rowsB[0]?.id
     expect(foreignId).toBeTruthy()
     payload.categories[0]!.id = foreignId!
+    payload.categories[1]!.name = payload.categories[0]!.name
 
     const response = await putCategories(cookieA, payload)
 
@@ -296,6 +297,74 @@ describe('API de categorías', async () => {
     const listB = await request('/api/categories', { headers: { cookie: cookieB } })
     expect(listB.status).toBe(200)
     expect((listB.body as { data: { name: string }[] }).data[0]?.name).toBe('Necesidades')
+  })
+
+  it('responde 400 si un ID del cuerpo no es un UUID', async () => {
+    const rows = rowsFor(userA)
+    const snapshot = snapshotFor(userA)
+    const payload = buildPayload(rows)
+    payload.categories[0]!.id = 'no-es-uuid'
+
+    const response = await putCategories(cookieA, payload)
+
+    expect(response.status).toBe(400)
+    expect((response.body as { error: { code: string } }).error.code).toBe('BAD_REQUEST')
+    expect(snapshotFor(userA)).toBe(snapshot)
+  })
+
+  it('rechaza JSON malformado y contenido que no es JSON', async () => {
+    const malformed = await request('/api/categories', {
+      method: 'PUT',
+      headers: { cookie: cookieA, 'content-type': 'application/json' },
+      body: '{',
+    })
+    expect(malformed.status).toBe(400)
+    expect((malformed.body as { error: { code: string } }).error.code).toBe('BAD_REQUEST')
+
+    const wrongType = await request('/api/categories', {
+      method: 'PUT',
+      headers: { cookie: cookieA, 'content-type': 'text/plain' },
+      body: '{}',
+    })
+    expect(wrongType.status).toBe(415)
+    expect((wrongType.body as { error: { code: string } }).error.code).toBe(
+      'UNSUPPORTED_MEDIA_TYPE',
+    )
+  })
+
+  it('permite intercambiar y rotar nombres sin chocar con el índice único', async () => {
+    const user = await register('carla-categorias@example.com', 'secreto123')
+    const initial = rowsFor(user.userId)
+    const swapped = await putCategories(user.cookie, {
+      categories: [
+        { id: initial[0]?.id, name: initial[1]?.name, percentageBp: initial[0]?.percentage_bp },
+        { id: initial[1]?.id, name: initial[0]?.name, percentageBp: initial[1]?.percentage_bp },
+        { id: initial[2]?.id, name: initial[2]?.name, percentageBp: initial[2]?.percentage_bp },
+      ],
+    })
+
+    expect(swapped.status).toBe(200)
+    expect(rowsFor(user.userId).map((row) => row.name)).toEqual([
+      initial[1]?.name,
+      initial[0]?.name,
+      initial[2]?.name,
+    ])
+
+    const current = rowsFor(user.userId)
+    const rotated = await putCategories(user.cookie, {
+      categories: current.map((row, index) => ({
+        id: row.id,
+        name: current[(index + 1) % current.length]?.name,
+        percentageBp: row.percentage_bp,
+      })),
+    })
+
+    expect(rotated.status).toBe(200)
+    expect(rowsFor(user.userId).map((row) => row.name)).toEqual([
+      current[1]?.name,
+      current[2]?.name,
+      current[0]?.name,
+    ])
   })
 
   it('guarda nombres recortados y porcentajes válidos en una transacción', async () => {
