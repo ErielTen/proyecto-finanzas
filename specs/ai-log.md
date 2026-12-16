@@ -812,3 +812,57 @@ mal formado en el cuerpo.
 - Falta re-revisión del PR #14 y confirmar el CI del nuevo head.
 - Las pruebas de UI y la verificación manual de `AC-UI-01` siguen como
   sugerencia de la revisión; no bloquean este corte.
+
+---
+
+## AI-014 - Cierre del PR de categorías y del issue #6
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-16 |
+| Issue | #6 |
+| Agente | `codigo` (orquestador principal) con revisión del subagente `revisor` |
+| Rama | `docs/6-cierre-categorias` (registro posterior al merge de `feat/6-categorias`) |
+| Commits | `19757c4` (merge commit) y esta entrada |
+| Estado | Terminado |
+
+### Tarea
+
+Registrar el cierre real del PR #14 y del issue #6 tras la revisión final y el
+merge a `develop`.
+
+### Archivos
+
+- `specs/ai-log.md` (esta entrada)
+
+### Decisiones
+
+- El subagente `revisor` emitió veredicto final `APROBADO` sin bloqueantes ni
+  importantes pendientes sobre el head `bdc4a2d`.
+- Se corrigió el bloqueante `B-01` con actualización en dos fases de nombres y
+  la decisión `I-01` con `400 BAD_REQUEST` para UUID mal formado en el cuerpo.
+- El PR #14 se fusionó con merge commit `19757c4`; la rama `feat/6-categorias`
+  se eliminó en remoto.
+- GitHub no cerró automáticamente el issue #6 al fusionar; se cerró manualmente
+  tras verificar el merge y el CI de `develop`.
+- Las entradas `AI-010` a `AI-013` se conservan sin reescribir como historial;
+  esta entrada actualiza el estado final.
+- Las sugerencias no bloqueantes de la revisión (pruebas de UI, casos límite de
+  porcentajes/nombres, aislamiento de pruebas y tipos compartidos) quedan para
+  tareas posteriores si el proyecto las requiere.
+
+### Pruebas
+
+- CI de `develop` tras el merge: run `49759665210` en verde (`Comprobar
+  proyecto` y `Lint, tipos y pruebas`).
+- Última ejecución local en la rama: lint y typecheck sin errores, 8 archivos y
+  46 pruebas aprobadas.
+
+### Riesgos y pendientes
+
+- La creación de ingresos nuevos por API y su reparto con los porcentajes
+  vigentes se verifica en el issue #5.
+- La advertencia de deprecación de Node 20 en las actions de CI sigue sin
+  afectar el resultado.
+- Siguiente tarea funcional: issue #5 (ingresos), luego #7 (gastos), #8 (cierre),
+  #9 (dashboard), #2 (MCP) y #10 (documentación/demo).
