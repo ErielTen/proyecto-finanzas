@@ -220,6 +220,13 @@ Ejecuta:
 FINANZAS_USER_ID=<uuid-existente> npm run mcp
 ```
 
+PowerShell:
+
+```powershell
+$env:FINANZAS_USER_ID="<uuid-existente>"
+npm run mcp
+```
+
 El proceso usa transporte `stdio`, abre SQLite con `DATABASE_PATH` y expone una única herramienta:
 
 - `get_month_summary({ month?: "YYYY-MM" })`

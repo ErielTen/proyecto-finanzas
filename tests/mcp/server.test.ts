@@ -86,6 +86,35 @@ describe('servidor MCP MVP', () => {
     expect(result).toEqual(getDashboard('11111111-1111-4111-8111-111111111111', '2020-01'))
   })
 
+  it('preserva FUTURE_MONTH y MONTH_STATE_CONFLICT en la herramienta', async () => {
+    const userId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+    insertUserWithIncome(userId, 100_000)
+
+    process.env.FINANZAS_USER_ID = userId
+    const server = createMcpServer()
+    const client = new Client({ name: 'test-client', version: '1.0.0' })
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+    await server.connect(serverTransport)
+    await client.connect(clientTransport)
+
+    const future = await client.callTool({
+      name: 'get_month_summary',
+      arguments: { month: '2999-01' },
+    })
+    const futureText = (future.content as { type: 'text'; text: string }[])[0]?.text ?? '{}'
+    expect(JSON.parse(futureText)).toMatchObject({ code: 'FUTURE_MONTH' })
+
+    const pending = await client.callTool({
+      name: 'get_month_summary',
+      arguments: { month: '2020-02' },
+    })
+    const pendingText = (pending.content as { type: 'text'; text: string }[])[0]?.text ?? '{}'
+    expect(JSON.parse(pendingText)).toMatchObject({ code: 'MONTH_STATE_CONFLICT' })
+
+    await client.close()
+    await server.close()
+  })
+
   it('llama get_month_summary y aísla datos entre usuarios', async () => {
     const userA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
     const userB = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
@@ -111,7 +140,15 @@ describe('servidor MCP MVP', () => {
     await server.close()
 
     process.env.FINANZAS_USER_ID = userB
-    const resultB = await getMonthSummary('2020-01')
-    expect(resultB.totals.assignedCents).toBe(100_000)
+    const serverB = createMcpServer()
+    const clientB = new Client({ name: 'test-client-b', version: '1.0.0' })
+    const [clientTransportB, serverTransportB] = InMemoryTransport.createLinkedPair()
+    await serverB.connect(serverTransportB)
+    await clientB.connect(clientTransportB)
+    const responseB = await clientB.callTool({ name: 'get_month_summary', arguments: { month: '2020-01' } })
+    const textB = (responseB.content as { type: 'text'; text: string }[])[0]?.text ?? '{}'
+    expect(JSON.parse(textB).totals.assignedCents).toBe(100_000)
+    await clientB.close()
+    await serverB.close()
   })
 })
