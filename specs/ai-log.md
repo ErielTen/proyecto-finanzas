@@ -1119,3 +1119,353 @@ merge a `develop`.
   afectar el resultado.
 - Siguiente tarea funcional: issue #8 (cierre), luego #9 (dashboard), #2 (MCP)
   y #10 (documentación/demo).
+
+---
+
+## AI-019 - Servicio de meses y cierre atómico
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-16 |
+| Issue | #8 |
+| Agente | `codigo` (subagente) |
+| Rama | `feat/8-cierre` |
+| Commits | Este commit (`Refs #8`) |
+| Estado | Task 3 terminado; rutas HTTP pendientes del Task 4 |
+
+### Tarea
+
+Implementar el servicio de listado y detalle de meses, carry-in por categoría,
+orden cronológico, idempotencia y cierre atómico con `BEGIN IMMEDIATE`, sin
+endpoints ni UI.
+
+### Archivos
+
+- `server/services/months.ts`
+- `tests/api/months.test.ts`
+- `.superpowers/sdd/task-3-report.md`
+- `specs/ai-log.md` (esta entrada)
+
+### Decisiones
+
+- Todas las consultas de negocio filtran por `user_id`; el carry-in viene de los
+  balances del cierre de mayor `year_month` anterior, sin recurrir a saldos vivos
+  ni netear categorías.
+- `closeMonth` valida el orden y persiste el cierre más exactamente tres balances
+  dentro de `withImmediateTransaction`; un cierre repetido retorna las filas
+  guardadas existentes.
+- El archivo indicado como prueba API valida directamente el servicio y SQLite:
+  los endpoints de meses están asignados al Task 4 y no se añadieron en este
+  alcance.
+- No se actualiza `CHANGELOG.md`: este corte todavía no expone una funcionalidad
+  accesible por HTTP; el cambio visible se documentará al integrar las rutas.
+
+### Pruebas
+
+- RED: `npm run test:api -- tests/api/months.test.ts` — 6 pruebas fallaron por
+  ausencia de `closeMonth`/`getMonth`; las 44 pruebas existentes pasaron.
+- GREEN focalizado: `npx vitest run tests/api/months.test.ts` — 8 pruebas
+  aprobadas.
+- `npm run test:api -- tests/api/months.test.ts` — 6 archivos y 51 pruebas
+  aprobadas.
+- `npm run lint` — sin errores.
+- `npm run typecheck` — sin errores.
+
+### Riesgos y pendientes
+
+- La confirmación HTTP, autenticación de las rutas, acceso por API a meses ajenos,
+  concurrencia entre solicitudes HTTP y mutaciones tras cierre se validarán en
+  Task 4. La transacción inmediata, filtro de usuario e idempotencia ya están
+  implementados en el servicio.
+
+---
+
+## AI-020 — Endpoints HTTP de meses y cierre manual
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-16 |
+| Issue | #8 |
+| Agente | `codigo` (subagente) |
+| Rama | `feat/8-cierre` |
+| Commits | `8db4015` (API); este commit agrega AI-020 |
+| Estado | Task 4 terminado; verificación completa |
+
+### Tarea
+
+Exponer listado de meses, detalle y cierre manual como rutas Nitro autenticadas,
+sin modificar el contrato ni el comportamiento de `server/services/months.ts`.
+
+### Archivos
+
+- `server/api/months/index.get.ts`
+- `server/api/months/[month].get.ts`
+- `server/api/months/[month]/close.post.ts`
+- `tests/api/months.test.ts`
+- `.superpowers/sdd/task-4-report.md`
+- `CHANGELOG.md`
+- `specs/ai-log.md` (esta entrada)
+
+### Decisiones
+
+- La autenticación ocurre antes de validar parámetros; errores de mes mal formado
+  son 400, meses futuros 422 `FUTURE_MONTH`, y `limit` inválido 422
+  `VALIDATION_ERROR`.
+- El endpoint de cierre parsea una forma JSON permisiva y examina `confirm` por
+  separado para devolver `CONFIRMATION_REQUIRED` cuando falta o no es `true`.
+- Por decisión consultada durante Task 4, el detalle responde 404 cuando el
+  período solo contiene cierre o movimientos de otros usuarios. La ruta detecta
+  existencia; no devuelve ni incluye esos datos en la respuesta. El servicio
+  mensual permanece sin cambios.
+- El cierre concurrente se delega a la transacción inmediata e idempotente del
+  servicio existente.
+
+### Pruebas
+
+- RED: pruebas HTTP añadidas antes de las rutas; sin rutas, el fallback devolvió
+  HTML en vez del contrato esperado.
+- `npx vitest run tests/api/months.test.ts` — 1 archivo, 13 pruebas aprobadas.
+- `npm run test:api -- tests/api/months.test.ts` — 6 archivos, 56 pruebas
+  aprobadas.
+- `npm run test` — 12 archivos, 84 pruebas aprobadas.
+- `npm run lint` — sin errores.
+- `npm run typecheck` — sin errores.
+- `git diff --check` — sin errores.
+
+### Riesgos y pendientes
+
+- La regla de 404 para mes ajeno se implementa en el borde HTTP para no ampliar el
+  contrato de servicio. Si en el futuro se define identificador de recurso de
+  mes, revisar si esta comprobación temporal debe sustituirse por esa identidad.
+- No se revalidó aquí el bloqueo de ingresos/gastos después de un cierre; el
+  alcance de Task 4 es rutas mensuales y eso queda para pruebas integrales del
+  issue #8.
+
+---
+
+## AI-021 — Evitar oráculo de actividad ajena en detalle mensual
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-16 |
+| Issue | #8 |
+| Agente | `codigo` (subagente) |
+| Rama | `feat/8-cierre` |
+| Commits | Este commit (`Refs #8`) |
+| Estado | Terminado; corrección revisada y verificada |
+
+### Tarea
+
+Corregir el hallazgo bloqueante de revisión de Task 4: un mes sin datos propios
+responde `open` aunque otro usuario tenga actividad en ese período, sin filtrar
+la existencia de esa actividad.
+
+### Archivos
+
+- `server/api/months/[month].get.ts`
+- `tests/api/months.test.ts`
+- `.superpowers/sdd/task-4-report.md`
+- `CHANGELOG.md`
+- `specs/ai-log.md` (esta entrada)
+
+### Decisiones
+
+- La ruta de detalle mensual delega a `getMonth(user.id, month)` y no consulta
+  globalmente cierres ni movimientos con `user_id` distinto. El servicio ya filtra
+  los datos propios por usuario y devuelve `open` si no existe cierre propio.
+- La ruta mensual representa una consulta de período, no un recurso ajeno
+  explícito con identidad propia. Las rutas de recursos ajenos explícitos
+  conservan su respuesta 404; no se modificaron otros endpoints ni el servicio.
+- Se añade regresión HTTP para cierre, ingreso y gasto ajenos; los tres casos se
+  comparan con un mes sin actividad para el usuario autenticado.
+
+### Pruebas
+
+- RED: `npx vitest run tests/api/months.test.ts` — 2 fallos esperados con 404 en
+  lugar de `200 open` para actividad ajena.
+- GREEN focalizado: `npx vitest run tests/api/months.test.ts` — 1 archivo, 14
+  pruebas aprobadas.
+- `npm run lint` — sin errores.
+- `npm run typecheck` — sin errores.
+- `npm run test` — 12 archivos, 85 pruebas aprobadas.
+- `git diff --check` — sin errores.
+
+### Riesgos y pendientes
+
+- La instrucción explícita de esta corrección prevalece sobre la interpretación
+  anterior de `AC-AUTH-03` aplicada a un período mensual. No se modificaron las
+  specs generales ni el contrato de endpoints ajenos a esta ruta.
+
+---
+
+## AI-022 — Pantalla de meses y cierre manual
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-16 |
+| Issue | #8 |
+| Agente | `codigo` (subagente) |
+| Rama | `feat/8-cierre` |
+| Commits | `10a5785` (UI); commit de este registro (documentación) |
+| Estado | Implementado; checks automáticos aprobados; verificación manual pendiente |
+
+### Tarea y criterios
+
+Implementar Task 5 del brief `.superpowers/sdd/task-5-brief.md`: navegación y página `/months` para consulta de meses y cierre confirmado. Criterio UI relacionado: `AC-UI-04`.
+
+### Archivos
+
+- `app/layouts/default.vue`
+- `app/pages/months.vue`
+- `.superpowers/sdd/task-5-report.md`
+- `CHANGELOG.md`
+- `specs/ai-log.md` (esta entrada)
+
+### Decisiones
+
+- Se obtiene el mes inicial de la primera entrada del listado, que incluye el mes en curso; la carga sucede en `onMounted`, solo en el navegador.
+- La vista usa `$fetch`, confirma con `window.confirm`, envía `{ confirm: true }` y recarga listado y detalle tras el cierre.
+- No se implementan cálculos contables ni persistencia en Vue; los montos se presentan con `formatUsd`.
+- El diálogo explica que el cierre guarda los balances y vuelve el mes inmutable. La API de un mes abierto no entrega valores de previsualización y no se amplió el contrato.
+
+### Pruebas
+
+- `npm run lint` — correcto.
+- `npm run typecheck` — correcto.
+- `npm run build` — correcto, con advertencias no bloqueantes de `css.devSourcemap` deprecado y tiempos del plugin.
+- `npm test` — 12 archivos, 85 pruebas aprobadas.
+- `git diff --cached --check` — correcto antes del commit de UI.
+- Checklist manual de navegador registrado en `.superpowers/sdd/task-5-report.md`, pendiente de ejecución.
+
+### Riesgos y pendientes
+
+- Si `AC-UI-04` requiere previsualización de importes exactos y no solo explicar el efecto del cierre, se necesita una decisión e información entregada por el servidor; no se calcula en la UI.
+- Falta ejecutar el checklist manual en navegador.
+
+---
+
+## AI-023 — Pruebas automatizadas de UI para meses
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-16 |
+| Issue | #8 |
+| Agente | `pruebas` (subagente) |
+| Rama | `feat/8-cierre` |
+| Commits | Este commit (`Refs #8`) |
+| Estado | Terminado; pruebas automatizadas aprobadas |
+
+### Tarea y criterio
+
+Añadir cobertura de componente para Task 5 de `/months`, asociada a `AC-UI-04`: carga inicial, selección de mes, confirmación y cancelación del cierre, estado pendiente durante la petición y tratamiento uniforme de errores.
+
+### Archivos
+
+- `tests/ui/months.test.ts`
+- `vitest.ui.config.ts`
+- `vitest.config.ts`
+- `package.json`, `package-lock.json`
+- `.superpowers/sdd/task-5-report.md`
+- `specs/ai-log.md` (esta entrada)
+
+### Decisiones
+
+- Se usa `mountSuspended` de `@nuxt/test-utils/runtime`; se agregan `@vue/test-utils` y `@testing-library/vue`, requeridos como peers para el montaje.
+- La suite UI corre con configuración Nuxt separada para no cambiar el entorno Node de las pruebas API/dominio. `npm test` ejecuta ambas suites; el comando focalizado es `npx vitest run --config vitest.ui.config.ts tests/ui/months.test.ts`.
+- No se modifica lógica de producción ni contabilidad. No se genera cobertura instrumentada en esta ejecución.
+
+### Pruebas
+
+- `npm run lint` — correcto (exit 0).
+- `npm run typecheck` — correcto (exit 0).
+- `npx vitest run --config vitest.ui.config.ts tests/ui/months.test.ts` — 1 archivo, 5 pruebas aprobadas.
+- `npm test` — suite Node: 12 archivos y 85 pruebas aprobadas; suite Nuxt UI: 1 archivo y 5 pruebas aprobadas.
+- `git diff --check` — sin errores.
+
+### Riesgos y pendientes
+
+- La verificación manual en navegador del checklist original de Task 5 sigue pendiente; esta entrada acredita la cobertura automatizada solicitada, no reemplaza esa verificación.
+
+---
+
+## AI-024 — Regresión de cierres, deuda y API de meses
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-16 |
+| Issue | #8 |
+| Agente | `pruebas` (subagente) |
+| Rama | `feat/8-cierre` |
+| Commits | `b1066cde84d287aadd513f26b268acb465e9dff0` |
+| Estado | Terminado; AC-AUTH-03 armonizado posteriormente en AI-025 y el criterio de aceptación |
+
+### Tarea
+
+Ampliar las pruebas unitarias de dominio y de integración de meses para AC-CIE-01..06, AC-DEU-01..05, AC-MES-02/04, AC-VAL-01/03 y AC-AUTH-03. Buscar defectos de cálculo en cierre/deuda y ejecutar las puertas de calidad indicadas por Task 6.
+
+### Archivos
+
+- `tests/unit/closure.test.ts`
+- `tests/api/months.test.ts`
+- `.superpowers/sdd/task-6-report.md`
+- `specs/ai-log.md` (esta entrada)
+
+### Decisiones
+
+- No se modificó código de producción: los casos cubiertos pasaron sin defectos del cierre reproducibles.
+- Para la consulta mensual de otro usuario, se conserva la respuesta neutral del estado propio (`200 open` si no hay estado propio); la ruta usa `YYYY-MM` y no ofrece una referencia a un cierre ajeno por ID. La decisión quedó armonizada en AC-AUTH-03 y AI-025 para evitar un oráculo de actividad.
+- Las rutas de meses no reciben UUID; se prueba `400 BAD_REQUEST` ante selector mensual malformado. Las rutas de recursos direccionados por UUID están cubiertas en las suites de ingresos/gastos.
+- No existe script de cobertura en `package.json`; no se midió cobertura instrumentada.
+
+### Pruebas
+
+- `npx vitest run tests/unit/closure.test.ts tests/api/months.test.ts` — 2 archivos, 28 pruebas aprobadas.
+- `npm run lint` — correcto.
+- `npm run typecheck` — correcto.
+- `npm run test` — 12 archivos y 94 pruebas aprobadas; suite UI, 1 archivo y 5 pruebas aprobadas.
+- `npm run build` — correcto; advertencias no bloqueantes por `css.devSourcemap` deprecado y tiempos de callbacks de plugins.
+- `npm run lint && npm run typecheck && npm run test && npm run build` — secuencia completa correcta.
+- `.github/workflows/ci.yml` — verificado: ejecuta lint, typecheck y pruebas cuando existe `package.json`; el preflight informa si falta sin ejecutar calidad.
+- `git diff --check` — sin errores.
+
+### Riesgos y pendientes
+
+- Decisión resuelta: los períodos mensuales son vistas neutrales por usuario; los recursos ajenos identificables por ID mantienen `404 NOT_FOUND`. La decisión quedó documentada en AC-AUTH-03 y AI-025.
+
+---
+
+## AI-025 — Resolución aprobada de aislamiento mensual
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-16 |
+| Issue | #8 |
+| Agente | `revisor` / orquestador |
+| Rama | `feat/8-cierre` |
+| Commits | `4160256 docs(cierre): aclara aislamiento mensual`, `b52dc21 docs(cierre): armoniza aislamiento mensual` |
+| Estado | Terminado; decisión aprobada para el MVP |
+
+### Tarea
+
+Cerrar la ambigüedad de aislamiento en `GET /api/months/:month` detectada por la revisión de Task 6.
+
+### Archivos
+
+- `.superpowers/sdd/task-6-report.md`
+- `specs/ai-log.md` (esta entrada)
+
+### Decisiones
+
+- `GET /api/months/:month` representa una vista neutral del período del usuario autenticado, no un cierre identificable ajeno por ID.
+- La ruta no consulta ni revela cierres/movimientos ajenos. Si no existe cierre propio, devuelve `200 open` con `closure: null`, incluso si otros usuarios tienen actividad en el mismo `YYYY-MM`.
+- Un recurso ajeno identificable por ID —por ejemplo, ingreso, gasto o categoría— conserva `404 NOT_FOUND`.
+- Esta decisión reemplaza la expectativa anterior de `404` para un período ajeno sin dirección por ID y queda aprobada explícitamente para la implementación MVP de #8.
+
+### Pruebas
+
+- `tests/api/months.test.ts` confirma que otro usuario no altera la vista mensual propia y que no se revela su cierre/movimientos.
+- Las suites de ingresos/gastos conservan `404` para recursos ajenos por ID.
+
+### Riesgos y pendientes
+
+- Sin pendientes abiertos: `AC-AUTH-03` ya distingue recursos identificables por ID de períodos mensuales neutrales por usuario.

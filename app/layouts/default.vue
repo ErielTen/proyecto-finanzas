@@ -5,6 +5,7 @@ const links = [
   { to: '/', label: 'Dashboard' },
   { to: '/incomes', label: 'Ingresos' },
   { to: '/expenses', label: 'Gastos' },
+  { to: '/months', label: 'Meses' },
   { to: '/categories', label: 'Categorías' },
 ]
 
