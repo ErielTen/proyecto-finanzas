@@ -29,7 +29,7 @@ Pruebas ampliadas en `feat/8-cierre` para #8. No se modificó código de producc
 | AC-MES-04 | `getMonth`/`listMonths` con reloj simulado al último día | El período actual permanece abierto y no se crean cierres automáticos. |
 | AC-VAL-01 | integración API de ingresos/gastos | Cero, negativo, decimal, fuera de rango y texto devuelven `422 VALIDATION_ERROR`; sin filas escritas. |
 | AC-VAL-03 | rutas de meses con selector `YYYY-M` malformado | `400 BAD_REQUEST`. Los endpoints de meses no reciben un UUID; la validación de UUID de recursos está cubierta en las suites de ingresos/gastos. |
-| AC-AUTH-03 | consulta mensual mientras otros usuarios tienen cierre/movimientos | Se valida no revelar actividad ajena y devolver el estado del período propio. **Brecha documental:** el criterio vigente literalmente exige 404 para “un mes del usuario B”, pero la ruta solo recibe `YYYY-MM` y el comportamiento aprobado previamente para #8 responde el mes propio vacío (`200 open`) para evitar un oráculo de actividad. La interpretación solicitada se aplicó a la prueba, pero falta que requisitos actualice/aclare el texto de AC-AUTH-03; no hay endpoint de cierre por ID que permita comprobar un 404 de recurso de cierre ajeno. |
+| AC-AUTH-03 | consulta mensual mientras otros usuarios tienen cierre/movimientos | Se valida no revelar actividad ajena y devolver el estado del período propio. Decisión explícita aprobada: `GET /api/months/:month` representa el período del usuario autenticado y no consulta ni revela movimientos/cierres ajenos; devuelve `200 open` con cierre propio nulo si no tiene cierre propio. Un recurso ajeno explícito por ID sigue respondiendo `404`. |
 
 ## Verificación
 
@@ -45,7 +45,7 @@ Pruebas ampliadas en `feat/8-cierre` para #8. No se modificó código de producc
 ## Defectos y riesgos
 
 - No se reprodujeron defectos en los cálculos de cierre/deuda cubiertos, ni se requirió cambio de producción.
-- Pendiente editorial/contractual: solicitar a requisitos que precise AC-AUTH-03 para el recurso mensual no direccionable por ID, sin introducir el oráculo de actividad ajena.
+- Decisión contractual aplicada: no usar el estado mensual como oráculo de actividad ajena. Recursos explícitos ajenos por ID conservan `404`; el período mensual sigue siendo una vista neutral del usuario autenticado.
 
 ## Commits y registro
 

@@ -1442,7 +1442,7 @@ Ampliar las pruebas unitarias de dominio y de integración de meses para AC-CIE-
 | Issue | #8 |
 | Agente | `revisor` / orquestador |
 | Rama | `feat/8-cierre` |
-| Commits | Ninguno separado; se registrará con el cierre documental si aplica |
+| Commits | `4160256 docs(cierre): aclara aislamiento mensual` |
 | Estado | Terminado; decisión aprobada para el MVP |
 
 ### Tarea

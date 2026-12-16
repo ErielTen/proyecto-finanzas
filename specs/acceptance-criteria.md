@@ -38,10 +38,15 @@ protegidas responden `401`.
 ### AC-AUTH-03 — Aislamiento entre usuarios
 
 **Dado** dos usuarios con datos propios,
-**Cuando** el usuario A intenta leer, editar o eliminar un ingreso, gasto,
-categoría o mes del usuario B,
+**Cuando** el usuario A intenta leer, editar o eliminar un ingreso, gasto o
+categoría propia del usuario B por su ID,
 **Entonces** la API responde `404 NOT_FOUND` y no revela la existencia del
 recurso.
+
+`GET /api/months/:month` representa una vista neutral del período del usuario
+autenticado y no consulta ni revela movimientos o cierres ajenos. Si el usuario
+no tiene cierre propio en ese mes, responde `200 open` con `closure: null`, aun
+si otro usuario tenga actividad en el mismo `YYYY-MM`.
 
 ### AC-AUTH-04 — Contraseñas seguras
 
