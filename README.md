@@ -4,9 +4,8 @@ Aplicación web para repartir cada ingreso entre tres categorías, controlar
 gastos por categoría y arrastrar el sobrante o la deuda de cada categoría mes a
 mes sin mezclarla con las demás.
 
-> **Estado:** fase 0, especificación y gobernanza. Todavía no existe código de
-> aplicación, `package.json` ni base de datos. Los comandos de instalación y
-> ejecución estarán disponibles en la fase 1.
+> **Estado:** MVP implementado con autenticación, categorías, ingresos, gastos,
+> cierres manuales, dashboard y servidor MCP local de solo lectura.
 
 ## El problema
 
@@ -173,8 +172,16 @@ npm run db:migrate
 npm run dev        # http://localhost:3000
 ```
 
-Antes de iniciar, configura `NUXT_JWT_SECRET` con al menos 32 bytes. SQLite usa
-`DATABASE_PATH` o `data/finanzas.db` por defecto.
+Antes de iniciar, crea `.env` desde `.env.example` y configura `NUXT_JWT_SECRET`
+con al menos 32 bytes. No commitees `.env` ni pongas el secreto en el README.
+
+```powershell
+Copy-Item .env.example .env
+node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
+```
+
+Copia la salida a `NUXT_JWT_SECRET=` dentro de `.env`, reinicia el servidor y luego
+vuelve a registrar el usuario. SQLite usa `DATABASE_PATH` o `data/finanzas.db` por defecto.
 
 Comandos de calidad:
 
@@ -200,10 +207,10 @@ Se documentan por nombre, nunca con valores:
 2. Inicia `npm run dev` y abre `http://localhost:3000`.
 3. Regístrate con datos ficticios.
 4. Confirma las categorías iniciales `50/30/20`.
-5. Registra un ingreso de `300000` centavos (`USD 3,000.00`).
-6. Registra un gasto de `160000` centavos en la categoría 1.
-7. Abre el dashboard y verifica disponibles `-10000 / 90000 / 60000` centavos.
-8. Cierra el mes con confirmación y consulta el mes siguiente.
+5. Registra en enero de 2020 un ingreso de `300000` centavos (`USD 3,000.00`) con fecha `2020-01-15`.
+6. Registra un gasto de `160000` centavos en la categoría 1 con fecha `2020-01-20`.
+7. Abre el dashboard de `2020-01` y verifica disponibles `-10000 / 90000 / 60000` centavos.
+8. Cierra `2020-01` con confirmación y registra el ingreso de febrero `2020-02-01`; consulta `2020-02`.
 
 ## Servidor MCP local
 
