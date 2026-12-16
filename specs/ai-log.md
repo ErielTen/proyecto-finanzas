@@ -1469,3 +1469,48 @@ Cerrar la ambigüedad de aislamiento en `GET /api/months/:month` detectada por l
 ### Riesgos y pendientes
 
 - Sin pendientes abiertos: `AC-AUTH-03` ya distingue recursos identificables por ID de períodos mensuales neutrales por usuario.
+
+---
+
+## AI-026 - Dashboard mensual y documentación de ejecución
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-16 |
+| Issue | #9 |
+| Agente | codigo |
+| Rama | feat/9-dashboard |
+| Commits | b1d2032, a777a49 |
+| Estado | Pull request 21 pendiente de revisión y merge |
+
+### Tarea
+
+Completar el dashboard mensual y actualizar el README con ejecución local, migración, calidad y servidor de desarrollo.
+
+### Archivos
+
+- server/services/dashboard.ts
+- server/api/dashboard.get.ts
+- app/pages/index.vue
+- tests/api/dashboard.test.ts
+- README.md
+- CHANGELOG.md
+- specs/ai-log.md
+
+### Decisiones
+
+- Dashboard abierto calcula desde el último cierre sin mezclar categorías.
+- Dashboard cerrado usa month_category_balances.
+- Meses pendientes devuelven 409 MONTH_STATE_CONFLICT.
+- README documenta requisitos, migración, desarrollo y pruebas reales.
+
+### Pruebas
+
+- Node: 98 pruebas aprobadas.
+- UI: 5 pruebas aprobadas.
+- lint y typecheck aprobados.
+- build aprobado.
+
+### Riesgos y pendientes
+
+- Falta revisión especializada, CI completa y merge de PR 21 a develop.
