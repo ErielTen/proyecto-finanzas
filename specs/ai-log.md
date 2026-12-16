@@ -937,3 +937,55 @@ guardadas y protección de meses cerrados.
   guardadas y los totales.
 - La creación de gastos reutilizará la protección de mes cerrado de
   `server/services/months.ts` en el issue #7.
+
+---
+
+## AI-016 - Cierre del PR de ingresos y del issue #5
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-16 |
+| Issue | #5 |
+| Agente | `codigo` (orquestador principal) con revisión del subagente `revisor` |
+| Rama | `docs/5-cierre-ingresos` (registro posterior al merge de `feat/5-ingresos`) |
+| Commits | `95adb2f` (merge commit) y `7f2ad90` (último commit del PR) |
+| Estado | Terminado |
+
+### Tarea
+
+Registrar el cierre real del PR #16 y del issue #5 tras la revisión final y el
+merge a `develop`.
+
+### Archivos
+
+- `specs/ai-log.md` (esta entrada)
+
+### Decisiones
+
+- El subagente `revisor` emitió veredicto final `APROBADO` sin bloqueantes ni
+  importantes sobre el head `7f2ad90`.
+- El PR #16 se fusionó con merge commit `95adb2f`; la rama `feat/5-ingresos` se
+  eliminó en remoto.
+- GitHub mantuvo el issue #5 abierto tras el merge a `develop`; se cerró
+  manualmente tras verificar el CI de `develop`.
+- Las entradas `AI-015` y previas se conservan sin reescribir.
+- Las sugerencias no bloqueantes de la revisión (pruebas adicionales de `PATCH`,
+  verificación manual de UI, cuerpo del commit funcional) quedan como mejoras
+  futuras; el commit `9709910` no se reescribió y los próximos commits incluyen
+  `Refs #<issue>`.
+
+### Pruebas
+
+- CI de `develop` tras el merge: run `49766399482` en verde (`Comprobar
+  proyecto` y `Lint, tipos y pruebas`).
+- Última ejecución local en la rama: lint y typecheck sin errores, 9 archivos y
+  57 pruebas aprobadas, build de producción correcto.
+
+### Riesgos y pendientes
+
+- `AC-INC-05` respecto al dashboard se verificará en el issue #9 cuando exista
+  `GET /api/dashboard`.
+- La advertencia de deprecación de Node 20 en las actions de CI sigue sin
+  afectar el resultado.
+- Siguiente tarea funcional: issue #7 (gastos), luego #8 (cierre), #9
+  (dashboard), #2 (MCP) y #10 (documentación/demo).
