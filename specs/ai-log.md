@@ -1605,3 +1605,44 @@ Completar el servidor MCP MVP de solo lectura, la cobertura UI de categorias y l
 ### Riesgos y pendientes
 
 - Completar suite completa, build, revision, PR y merge a develop antes de cerrar los issues #2 y #10.
+
+---
+
+## AI-029 - Evidencia final MCP y cumplimiento MVP
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-16 |
+| Issue | #2, #10 |
+| Agente | codigo / revisor |
+| Rama | feat/2-mcp-readonly |
+| Commits | 2c1b80f, 3873513, 6b1f0f7, 8bccee5 |
+| Estado | Terminado; revision y merge pendientes |
+
+### Tarea
+
+Completar las correcciones del MCP readonly, cerrar la cobertura de errores AC-IA-03 y documentar el uso local del servidor con PowerShell y Bash.
+
+### Archivos
+
+- mcp/server.ts
+- server/services/dashboard.ts
+- tests/mcp/server.test.ts
+- tests/ui/categories.test.ts
+- README.md
+- specs/ai-log.md
+
+### Decisiones
+
+- El MCP mantiene una conexion better-sqlite3 readonly y pasa su Drizzle DB a getDashboard para todas las consultas.
+- Los errores AppError conservan code y los errores inesperados se sanitizan como INTERNAL_ERROR.
+- La herramienta se prueba por protocolo in-memory para aislamiento, FUTURE_MONTH y MONTH_STATE_CONFLICT.
+- AI-028 se conserva sin reescribir; esta entrada append-only registra el estado final de la correccion.
+
+### Pruebas
+
+- MCP: 7 pruebas aprobadas.
+- UI categorias: 1 prueba aprobada.
+- Suite completa previa: 104 pruebas Node y 7 pruebas UI aprobadas.
+- lint y typecheck aprobados.
+- build aprobado.
