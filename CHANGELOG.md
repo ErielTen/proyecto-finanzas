@@ -52,6 +52,9 @@ versionado semántico cuando existan releases.
   y cierre manual con JSON y confirmación explícita, usando el servicio transaccional.
 - Pantalla `/months` y enlace de navegación para consultar estados mensuales,
   revisar balances de cierres y confirmar cierres manuales.
+- Dashboard mensual: API y pantalla autenticadas con asignado, gastado,
+  disponible, deuda y sobrante por categoría y totales, arrastre del último
+  cierre y bloqueo de meses anteriores pendientes.
 
 ### Changed
 
