@@ -1431,3 +1431,41 @@ Ampliar las pruebas unitarias de dominio y de integración de meses para AC-CIE-
 ### Riesgos y pendientes
 
 - Requisitos debe aclarar AC-AUTH-03 para los meses, que no son recursos direccionables por ID; la implementación actual evita revelar actividad ajena conforme a la decisión previa de #8 y la aclaración del usuario.
+
+---
+
+## AI-025 — Resolución aprobada de aislamiento mensual
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-16 |
+| Issue | #8 |
+| Agente | `revisor` / orquestador |
+| Rama | `feat/8-cierre` |
+| Commits | Ninguno separado; se registrará con el cierre documental si aplica |
+| Estado | Terminado; decisión aprobada para el MVP |
+
+### Tarea
+
+Cerrar la ambigüedad de aislamiento en `GET /api/months/:month` detectada por la revisión de Task 6.
+
+### Archivos
+
+- `.superpowers/sdd/task-6-report.md`
+- `specs/ai-log.md` (esta entrada)
+
+### Decisiones
+
+- `GET /api/months/:month` representa una vista neutral del período del usuario autenticado, no un cierre identificable ajeno por ID.
+- La ruta no consulta ni revela cierres/movimientos ajenos. Si no existe cierre propio, devuelve `200 open` con `closure: null`, incluso si otros usuarios tienen actividad en el mismo `YYYY-MM`.
+- Un recurso ajeno identificable por ID —por ejemplo, ingreso, gasto o categoría— conserva `404 NOT_FOUND`.
+- Esta decisión reemplaza la expectativa anterior de `404` para un período ajeno sin dirección por ID y queda aprobada explícitamente para la implementación MVP de #8.
+
+### Pruebas
+
+- `tests/api/months.test.ts` confirma que otro usuario no altera la vista mensual propia y que no se revela su cierre/movimientos.
+- Las suites de ingresos/gastos conservan `404` para recursos ajenos por ID.
+
+### Riesgos y pendientes
+
+- El texto literal de `AC-AUTH-03` debe ser revisado por requisitos en una errata posterior si se desea que mencione explícitamente que los períodos mensuales son vistas neutrales por usuario.
