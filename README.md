@@ -163,20 +163,27 @@ Viven en `.opencode/agents/` y requieren reiniciar opencode para cargarse.
 └── CHANGELOG.md
 ```
 
-## Puesta en marcha (planificada)
+## Puesta en marcha
 
-Cuando exista el proyecto Nuxt:
+Requisitos: Node.js 22.22.3 o superior y npm.
 
 ```bash
 npm install
+npm run db:migrate
 npm run dev        # http://localhost:3000
-npm run test
-npm run lint
-npm run typecheck
 ```
 
-Estos comandos **no están disponibles todavía**. No se inventan scripts: se
-definirán en `package.json` durante la fase 1.
+Antes de iniciar, configura `NUXT_JWT_SECRET` con al menos 32 bytes. SQLite usa
+`DATABASE_PATH` o `data/finanzas.db` por defecto.
+
+Comandos de calidad:
+
+```bash
+npm run lint
+npm run typecheck
+npm run test
+npm run build
+```
 
 ## Variables de entorno previstas
 
