@@ -4,16 +4,19 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
+import { fetch, setup } from '@nuxt/test-utils/e2e'
 import { closeMonth, getMonth, listMonths } from '../../server/services/months'
 import { toMonthInPanama } from '../../shared/domain/dates'
 import { closeDatabase, getDb, getSqlite } from '../../server/utils/database'
 
 const directory = mkdtempSync(join(tmpdir(), 'finanzas-months-'))
 process.env.DATABASE_PATH = join(directory, 'test.db')
+process.env.NUXT_JWT_SECRET = 'test-secret-with-at-least-32-characters!!'
 
 migrate(getDb(), {
   migrationsFolder: resolve(process.cwd(), 'server/database/migrations'),
 })
+closeDatabase()
 
 interface UserFixture {
   id: string
@@ -126,11 +129,57 @@ function balanceCount(userId: string, month: string): number {
   return row.count
 }
 
-describe('servicio de meses', () => {
+type ApiRequestOptions = {
+  method?: string
+  body?: unknown
+  headers?: Record<string, string>
+}
+
+interface ErrorBody {
+  error: { code: string; message: string }
+}
+
+async function apiRequest(path: string, options: ApiRequestOptions = {}) {
+  const headers: Record<string, string> = { ...options.headers }
+  let body: BodyInit | undefined
+
+  if (options.body !== undefined) {
+    if (typeof options.body === 'string') {
+      body = options.body
+    } else {
+      body = JSON.stringify(options.body)
+      if (!Object.keys(headers).some((key) => key.toLowerCase() === 'content-type')) {
+        headers['content-type'] = 'application/json'
+      }
+    }
+  }
+
+  const response = await fetch(path, {
+    method: options.method ?? 'GET',
+    headers,
+    body,
+  })
+  const responseBody: unknown = response.status === 204 ? null : await response.json()
+
+  return { status: response.status, body: responseBody, setCookie: response.headers.get('set-cookie') }
+}
+
+async function registerApiUser() {
+  const response = await apiRequest('/api/auth/register', {
+    method: 'POST',
+    body: { email: `${randomUUID()}@example.com`, password: 'secreto123' },
+  })
+  expect(response.status).toBe(201)
+  const cookie = response.setCookie?.split(';')[0] ?? ''
+  return { userId: (response.body as { user: { id: string } }).user.id, cookie }
+}
+
+describe('servicio de meses', async () => {
   afterAll(() => {
     closeDatabase()
     rmSync(directory, { recursive: true, force: true })
   })
+  await setup({ server: true, build: true })
 
   it('AC-CIE-01 calcula la fórmula por categoría y mantiene deuda separada', () => {
     const user = createUser()
@@ -282,5 +331,134 @@ describe('servicio de meses', () => {
     expect(() => closeMonth(user.id, '2999-01')).toThrow(
       expect.objectContaining({ code: 'FUTURE_MONTH' }),
     )
+  })
+
+  it('GET /api/months exige autenticación y usa límite 12 por defecto', async () => {
+    expect((await apiRequest('/api/months')).status).toBe(401)
+
+    const user = await registerApiUser()
+    const response = await apiRequest('/api/months', { headers: { cookie: user.cookie } })
+
+    expect(response.status).toBe(200)
+    expect((response.body as { data: { month: string }[] }).data).toContainEqual(
+      expect.objectContaining({ month: toMonthInPanama() }),
+    )
+    expect((response.body as { data: unknown[] }).data.length).toBeLessThanOrEqual(12)
+  })
+
+  it('GET /api/months valida el límite entero entre 1 y 24', async () => {
+    const user = await registerApiUser()
+
+    for (const limit of ['0', '25', '-1', '1.5', 'no-numero']) {
+      const response = await apiRequest(`/api/months?limit=${limit}`, {
+        headers: { cookie: user.cookie },
+      })
+      expect(response.status).toBe(422)
+      expect((response.body as ErrorBody).error.code).toBe('VALIDATION_ERROR')
+    }
+
+    const accepted = await apiRequest('/api/months?limit=24', {
+      headers: { cookie: user.cookie },
+    })
+    expect(accepted.status).toBe(200)
+  })
+
+  it('GET /api/months/:month valida mes, futuro y aislamiento de cierre ajeno', async () => {
+    const anonymous = await apiRequest('/api/months/2020-01')
+    expect(anonymous.status).toBe(401)
+
+    const owner = await registerApiUser()
+    const other = await registerApiUser()
+    const close = await apiRequest('/api/months/2020-01/close', {
+      method: 'POST',
+      headers: { cookie: owner.cookie },
+      body: { confirm: true },
+    })
+    expect(close.status).toBe(200)
+
+    const malformed = await apiRequest('/api/months/2026-2', {
+      headers: { cookie: owner.cookie },
+    })
+    expect(malformed.status).toBe(400)
+    expect((malformed.body as ErrorBody).error.code).toBe('BAD_REQUEST')
+
+    const future = await apiRequest('/api/months/2999-01', {
+      headers: { cookie: owner.cookie },
+    })
+    expect(future.status).toBe(422)
+    expect((future.body as ErrorBody).error.code).toBe('FUTURE_MONTH')
+
+    const foreign = await apiRequest('/api/months/2020-01', {
+      headers: { cookie: other.cookie },
+    })
+    expect(foreign.status).toBe(404)
+    expect((foreign.body as ErrorBody).error.code).toBe('NOT_FOUND')
+  })
+
+  it('POST /api/months/:month/close exige JSON y confirmación verdadera', async () => {
+    const anonymous = await apiRequest('/api/months/2020-01/close', {
+      method: 'POST',
+      body: { confirm: true },
+    })
+    expect(anonymous.status).toBe(401)
+
+    const user = await registerApiUser()
+    const missing = await apiRequest('/api/months/2020-01/close', {
+      method: 'POST',
+      headers: { cookie: user.cookie },
+    })
+    expect(missing.status).toBe(415)
+    expect((missing.body as ErrorBody).error.code).toBe('UNSUPPORTED_MEDIA_TYPE')
+
+    for (const body of [{}, { confirm: false }]) {
+      const response = await apiRequest('/api/months/2020-01/close', {
+        method: 'POST',
+        headers: { cookie: user.cookie },
+        body,
+      })
+      expect(response.status).toBe(422)
+      expect((response.body as ErrorBody).error.code).toBe('CONFIRMATION_REQUIRED')
+    }
+
+    const malformed = await apiRequest('/api/months/2026-2/close', {
+      method: 'POST',
+      headers: { cookie: user.cookie },
+      body: { confirm: true },
+    })
+    expect(malformed.status).toBe(400)
+    expect((malformed.body as ErrorBody).error.code).toBe('BAD_REQUEST')
+
+    const future = await apiRequest('/api/months/2999-01/close', {
+      method: 'POST',
+      headers: { cookie: user.cookie },
+      body: { confirm: true },
+    })
+    expect(future.status).toBe(422)
+    expect((future.body as ErrorBody).error.code).toBe('FUTURE_MONTH')
+
+    const confirmed = await apiRequest('/api/months/2020-01/close', {
+      method: 'POST',
+      headers: { cookie: user.cookie },
+      body: { confirm: true },
+    })
+    expect(confirmed.status).toBe(200)
+    expect((confirmed.body as { status: string }).status).toBe('closed')
+  })
+
+  it('POST /api/months/:month/close serializa cierres concurrentes en un único cierre', async () => {
+    const user = await registerApiUser()
+    const responses = await Promise.all(
+      Array.from({ length: 2 }, () =>
+        apiRequest('/api/months/2020-04/close', {
+          method: 'POST',
+          headers: { cookie: user.cookie },
+          body: { confirm: true },
+        }),
+      ),
+    )
+
+    expect(responses.map((response) => response.status)).toEqual([200, 200])
+    expect(closureCount(user.userId, '2020-04')).toBe(1)
+    expect(balanceCount(user.userId, '2020-04')).toBe(3)
   })
 })

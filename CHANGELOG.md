@@ -48,6 +48,8 @@ versionado semántico cuando existan releases.
 - Gastos del MVP: alta, consulta, edición, cambio de categoría y eliminación en
   meses abiertos, con sobregiro permitido sin afectar a otras categorías,
   bloqueo de meses cerrados y pantalla `/expenses`.
+- API HTTP de meses: listado autenticado con límite configurable, detalle por mes
+  y cierre manual con JSON y confirmación explícita, usando el servicio transaccional.
 
 ### Changed
 
