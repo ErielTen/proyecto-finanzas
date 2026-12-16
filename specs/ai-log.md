@@ -1397,7 +1397,7 @@ Añadir cobertura de componente para Task 5 de `/months`, asociada a `AC-UI-04`:
 | Agente | `pruebas` (subagente) |
 | Rama | `feat/8-cierre` |
 | Commits | `b1066cde84d287aadd513f26b268acb465e9dff0` |
-| Estado | Terminado; pendiente aclaración documental de AC-AUTH-03 |
+| Estado | Terminado; AC-AUTH-03 armonizado posteriormente en AI-025 y el criterio de aceptación |
 
 ### Tarea
 
@@ -1413,7 +1413,7 @@ Ampliar las pruebas unitarias de dominio y de integración de meses para AC-CIE-
 ### Decisiones
 
 - No se modificó código de producción: los casos cubiertos pasaron sin defectos del cierre reproducibles.
-- Para la consulta mensual de otro usuario, se conserva la respuesta neutral del estado propio (`200 open` si no hay estado propio); la ruta usa `YYYY-MM` y no ofrece una referencia a un cierre ajeno por ID. La instrucción del usuario confirma ajustar AC-AUTH-03 para no requerir un oráculo de actividad. La actualización del texto de aceptación corresponde a requisitos y queda pendiente.
+- Para la consulta mensual de otro usuario, se conserva la respuesta neutral del estado propio (`200 open` si no hay estado propio); la ruta usa `YYYY-MM` y no ofrece una referencia a un cierre ajeno por ID. La decisión quedó armonizada en AC-AUTH-03 y AI-025 para evitar un oráculo de actividad.
 - Las rutas de meses no reciben UUID; se prueba `400 BAD_REQUEST` ante selector mensual malformado. Las rutas de recursos direccionados por UUID están cubiertas en las suites de ingresos/gastos.
 - No existe script de cobertura en `package.json`; no se midió cobertura instrumentada.
 
@@ -1430,7 +1430,7 @@ Ampliar las pruebas unitarias de dominio y de integración de meses para AC-CIE-
 
 ### Riesgos y pendientes
 
-- Requisitos debe aclarar AC-AUTH-03 para los meses, que no son recursos direccionables por ID; la implementación actual evita revelar actividad ajena conforme a la decisión previa de #8 y la aclaración del usuario.
+- Decisión resuelta: los períodos mensuales son vistas neutrales por usuario; los recursos ajenos identificables por ID mantienen `404 NOT_FOUND`. La decisión quedó documentada en AC-AUTH-03 y AI-025.
 
 ---
 
@@ -1442,7 +1442,7 @@ Ampliar las pruebas unitarias de dominio y de integración de meses para AC-CIE-
 | Issue | #8 |
 | Agente | `revisor` / orquestador |
 | Rama | `feat/8-cierre` |
-| Commits | `4160256 docs(cierre): aclara aislamiento mensual` |
+| Commits | `4160256 docs(cierre): aclara aislamiento mensual`, `b52dc21 docs(cierre): armoniza aislamiento mensual` |
 | Estado | Terminado; decisión aprobada para el MVP |
 
 ### Tarea
@@ -1468,4 +1468,4 @@ Cerrar la ambigüedad de aislamiento en `GET /api/months/:month` detectada por l
 
 ### Riesgos y pendientes
 
-- El texto literal de `AC-AUTH-03` debe ser revisado por requisitos en una errata posterior si se desea que mencione explícitamente que los períodos mensuales son vistas neutrales por usuario.
+- Sin pendientes abiertos: `AC-AUTH-03` ya distingue recursos identificables por ID de períodos mensuales neutrales por usuario.
