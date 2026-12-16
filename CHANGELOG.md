@@ -45,6 +45,9 @@ versionado semántico cuando existan releases.
 - Ingresos del MVP: alta, consulta, edición y eliminación en meses abiertos con
   reparto automático por mayor residuo, asignaciones guardadas con sus
   porcentajes, validación de fechas y pantalla `/incomes`.
+- Gastos del MVP: alta, consulta, edición, cambio de categoría y eliminación en
+  meses abiertos, con sobregiro permitido sin afectar a otras categorías,
+  bloqueo de meses cerrados y pantalla `/expenses`.
 
 ### Changed
 
