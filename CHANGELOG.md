@@ -50,6 +50,8 @@ versionado semántico cuando existan releases.
   bloqueo de meses cerrados y pantalla `/expenses`.
 - API HTTP de meses: listado autenticado con límite configurable, detalle por mes
   y cierre manual con JSON y confirmación explícita, usando el servicio transaccional.
+- Pantalla `/months` y enlace de navegación para consultar estados mensuales,
+  revisar balances de cierres y confirmar cierres manuales.
 
 ### Changed
 

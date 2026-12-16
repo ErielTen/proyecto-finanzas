@@ -1295,3 +1295,49 @@ la existencia de esa actividad.
 - La instrucción explícita de esta corrección prevalece sobre la interpretación
   anterior de `AC-AUTH-03` aplicada a un período mensual. No se modificaron las
   specs generales ni el contrato de endpoints ajenos a esta ruta.
+
+---
+
+## AI-022 — Pantalla de meses y cierre manual
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-16 |
+| Issue | #8 |
+| Agente | `codigo` (subagente) |
+| Rama | `feat/8-cierre` |
+| Commits | `10a5785` (UI); commit de este registro (documentación) |
+| Estado | Implementado; checks automáticos aprobados; verificación manual pendiente |
+
+### Tarea y criterios
+
+Implementar Task 5 del brief `.superpowers/sdd/task-5-brief.md`: navegación y página `/months` para consulta de meses y cierre confirmado. Criterio UI relacionado: `AC-UI-04`.
+
+### Archivos
+
+- `app/layouts/default.vue`
+- `app/pages/months.vue`
+- `.superpowers/sdd/task-5-report.md`
+- `CHANGELOG.md`
+- `specs/ai-log.md` (esta entrada)
+
+### Decisiones
+
+- Se obtiene el mes inicial de la primera entrada del listado, que incluye el mes en curso; la carga sucede en `onMounted`, solo en el navegador.
+- La vista usa `$fetch`, confirma con `window.confirm`, envía `{ confirm: true }` y recarga listado y detalle tras el cierre.
+- No se implementan cálculos contables ni persistencia en Vue; los montos se presentan con `formatUsd`.
+- El diálogo explica que el cierre guarda los balances y vuelve el mes inmutable. La API de un mes abierto no entrega valores de previsualización y no se amplió el contrato.
+
+### Pruebas
+
+- `npm run lint` — correcto.
+- `npm run typecheck` — correcto.
+- `npm run build` — correcto, con advertencias no bloqueantes de `css.devSourcemap` deprecado y tiempos del plugin.
+- `npm test` — 12 archivos, 85 pruebas aprobadas.
+- `git diff --cached --check` — correcto antes del commit de UI.
+- Checklist manual de navegador registrado en `.superpowers/sdd/task-5-report.md`, pendiente de ejecución.
+
+### Riesgos y pendientes
+
+- Si `AC-UI-04` requiere previsualización de importes exactos y no solo explicar el efecto del cierre, se necesita una decisión e información entregada por el servidor; no se calcula en la UI.
+- Falta ejecutar el checklist manual en navegador.
