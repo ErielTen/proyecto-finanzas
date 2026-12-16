@@ -1341,3 +1341,47 @@ Implementar Task 5 del brief `.superpowers/sdd/task-5-brief.md`: navegación y p
 
 - Si `AC-UI-04` requiere previsualización de importes exactos y no solo explicar el efecto del cierre, se necesita una decisión e información entregada por el servidor; no se calcula en la UI.
 - Falta ejecutar el checklist manual en navegador.
+
+---
+
+## AI-023 — Pruebas automatizadas de UI para meses
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-16 |
+| Issue | #8 |
+| Agente | `pruebas` (subagente) |
+| Rama | `feat/8-cierre` |
+| Commits | Este commit (`Refs #8`) |
+| Estado | Terminado; pruebas automatizadas aprobadas |
+
+### Tarea y criterio
+
+Añadir cobertura de componente para Task 5 de `/months`, asociada a `AC-UI-04`: carga inicial, selección de mes, confirmación y cancelación del cierre, estado pendiente durante la petición y tratamiento uniforme de errores.
+
+### Archivos
+
+- `tests/ui/months.test.ts`
+- `vitest.ui.config.ts`
+- `vitest.config.ts`
+- `package.json`, `package-lock.json`
+- `.superpowers/sdd/task-5-report.md`
+- `specs/ai-log.md` (esta entrada)
+
+### Decisiones
+
+- Se usa `mountSuspended` de `@nuxt/test-utils/runtime`; se agregan `@vue/test-utils` y `@testing-library/vue`, requeridos como peers para el montaje.
+- La suite UI corre con configuración Nuxt separada para no cambiar el entorno Node de las pruebas API/dominio. `npm test` ejecuta ambas suites; el comando focalizado es `npx vitest run --config vitest.ui.config.ts tests/ui/months.test.ts`.
+- No se modifica lógica de producción ni contabilidad. No se genera cobertura instrumentada en esta ejecución.
+
+### Pruebas
+
+- `npm run lint` — correcto (exit 0).
+- `npm run typecheck` — correcto (exit 0).
+- `npx vitest run --config vitest.ui.config.ts tests/ui/months.test.ts` — 1 archivo, 5 pruebas aprobadas.
+- `npm test` — suite Node: 12 archivos y 85 pruebas aprobadas; suite Nuxt UI: 1 archivo y 5 pruebas aprobadas.
+- `git diff --check` — sin errores.
+
+### Riesgos y pendientes
+
+- La verificación manual en navegador del checklist original de Task 5 sigue pendiente; esta entrada acredita la cobertura automatizada solicitada, no reemplaza esa verificación.
