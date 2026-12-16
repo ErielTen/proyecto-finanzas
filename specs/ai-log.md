@@ -1119,3 +1119,61 @@ merge a `develop`.
   afectar el resultado.
 - Siguiente tarea funcional: issue #8 (cierre), luego #9 (dashboard), #2 (MCP)
   y #10 (documentación/demo).
+
+---
+
+## AI-019 - Servicio de meses y cierre atómico
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-16 |
+| Issue | #8 |
+| Agente | `codigo` (subagente) |
+| Rama | `feat/8-cierre` |
+| Commits | Este commit (`Refs #8`) |
+| Estado | Task 3 terminado; rutas HTTP pendientes del Task 4 |
+
+### Tarea
+
+Implementar el servicio de listado y detalle de meses, carry-in por categoría,
+orden cronológico, idempotencia y cierre atómico con `BEGIN IMMEDIATE`, sin
+endpoints ni UI.
+
+### Archivos
+
+- `server/services/months.ts`
+- `tests/api/months.test.ts`
+- `.superpowers/sdd/task-3-report.md`
+- `specs/ai-log.md` (esta entrada)
+
+### Decisiones
+
+- Todas las consultas de negocio filtran por `user_id`; el carry-in viene de los
+  balances del cierre de mayor `year_month` anterior, sin recurrir a saldos vivos
+  ni netear categorías.
+- `closeMonth` valida el orden y persiste el cierre más exactamente tres balances
+  dentro de `withImmediateTransaction`; un cierre repetido retorna las filas
+  guardadas existentes.
+- El archivo indicado como prueba API valida directamente el servicio y SQLite:
+  los endpoints de meses están asignados al Task 4 y no se añadieron en este
+  alcance.
+- No se actualiza `CHANGELOG.md`: este corte todavía no expone una funcionalidad
+  accesible por HTTP; el cambio visible se documentará al integrar las rutas.
+
+### Pruebas
+
+- RED: `npm run test:api -- tests/api/months.test.ts` — 6 pruebas fallaron por
+  ausencia de `closeMonth`/`getMonth`; las 44 pruebas existentes pasaron.
+- GREEN focalizado: `npx vitest run tests/api/months.test.ts` — 8 pruebas
+  aprobadas.
+- `npm run test:api -- tests/api/months.test.ts` — 6 archivos y 51 pruebas
+  aprobadas.
+- `npm run lint` — sin errores.
+- `npm run typecheck` — sin errores.
+
+### Riesgos y pendientes
+
+- La confirmación HTTP, autenticación de las rutas, acceso por API a meses ajenos,
+  concurrencia entre solicitudes HTTP y mutaciones tras cierre se validarán en
+  Task 4. La transacción inmediata, filtro de usuario e idempotencia ya están
+  implementados en el servicio.

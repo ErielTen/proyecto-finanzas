@@ -1,0 +1,286 @@
+import { randomUUID } from 'node:crypto'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { afterAll, describe, expect, it } from 'vitest'
+import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
+import { closeMonth, getMonth, listMonths } from '../../server/services/months'
+import { toMonthInPanama } from '../../shared/domain/dates'
+import { closeDatabase, getDb, getSqlite } from '../../server/utils/database'
+
+const directory = mkdtempSync(join(tmpdir(), 'finanzas-months-'))
+process.env.DATABASE_PATH = join(directory, 'test.db')
+
+migrate(getDb(), {
+  migrationsFolder: resolve(process.cwd(), 'server/database/migrations'),
+})
+
+interface UserFixture {
+  id: string
+  categories: { id: string; name: string; position: number; percentageBp: number }[]
+}
+
+function createUser(): UserFixture {
+  const userId = randomUUID()
+  const now = new Date().toISOString()
+  getSqlite()
+    .prepare(
+      `INSERT INTO users (id, email, password_hash, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?)`,
+    )
+    .run(userId, `${userId}@example.com`, 'test-hash', now, now)
+
+  const categories = [
+    { name: 'Necesidades', percentageBp: 5000 },
+    { name: 'Gustos', percentageBp: 3000 },
+    { name: 'Ahorro', percentageBp: 2000 },
+  ].map((category, index) => ({
+    ...category,
+    id: randomUUID(),
+    position: index + 1,
+  }))
+
+  const insertCategory = getSqlite().prepare(
+    `INSERT INTO categories (id, user_id, name, position, percentage_bp, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+  )
+  for (const category of categories) {
+    insertCategory.run(
+      category.id,
+      userId,
+      category.name,
+      category.position,
+      category.percentageBp,
+      now,
+      now,
+    )
+  }
+
+  return { id: userId, categories }
+}
+
+function addIncome(user: UserFixture, month: string, allocations: number[]): void {
+  const incomeId = randomUUID()
+  const amountCents = allocations.reduce((total, amount) => total + amount, 0)
+  const occurredOn = `${month}-15`
+  const now = new Date().toISOString()
+  getSqlite()
+    .prepare(
+      `INSERT INTO incomes (id, user_id, amount_cents, occurred_on, year_month, description, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, NULL, ?, ?)`,
+    )
+    .run(incomeId, user.id, amountCents, occurredOn, month, now, now)
+
+  const insertAllocation = getSqlite().prepare(
+    `INSERT INTO income_allocations (income_id, category_id, percentage_bp, amount_cents)
+     VALUES (?, ?, ?, ?)`,
+  )
+  for (const [index, category] of user.categories.entries()) {
+    insertAllocation.run(
+      incomeId,
+      category.id,
+      category.percentageBp,
+      allocations[index] ?? 0,
+    )
+  }
+}
+
+function addExpenses(user: UserFixture, month: string, amounts: number[]): void {
+  const now = new Date().toISOString()
+  const insertExpense = getSqlite().prepare(
+    `INSERT INTO expenses (id, user_id, category_id, amount_cents, occurred_on, year_month, description, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?)`,
+  )
+  for (const [index, category] of user.categories.entries()) {
+    const amountCents = amounts[index] ?? 0
+    if (amountCents === 0) continue
+    insertExpense.run(
+      randomUUID(),
+      user.id,
+      category.id,
+      amountCents,
+      `${month}-20`,
+      month,
+      now,
+      now,
+    )
+  }
+}
+
+function closureCount(userId: string, month: string): number {
+  const row = getSqlite()
+    .prepare('SELECT COUNT(*) AS count FROM month_closures WHERE user_id = ? AND year_month = ?')
+    .get(userId, month) as { count: number }
+  return row.count
+}
+
+function balanceCount(userId: string, month: string): number {
+  const row = getSqlite()
+    .prepare(
+      `SELECT COUNT(*) AS count
+       FROM month_category_balances b
+       JOIN month_closures c ON c.id = b.closure_id
+       WHERE c.user_id = ? AND c.year_month = ?`,
+    )
+    .get(userId, month) as { count: number }
+  return row.count
+}
+
+describe('servicio de meses', () => {
+  afterAll(() => {
+    closeDatabase()
+    rmSync(directory, { recursive: true, force: true })
+  })
+
+  it('AC-CIE-01 calcula la fórmula por categoría y mantiene deuda separada', () => {
+    const user = createUser()
+    addIncome(user, '2020-01', [150_000, 90_000, 60_000])
+    addExpenses(user, '2020-01', [160_000, 80_000, 50_000])
+
+    const closure = closeMonth(user.id, '2020-01')
+
+    expect(closure.categories.map((category) => category.availableCents)).toEqual([
+      -10_000,
+      10_000,
+      10_000,
+    ])
+    expect(closure.totals).toMatchObject({ debtCents: 10_000, surplusCents: 20_000 })
+    expect(balanceCount(user.id, '2020-01')).toBe(3)
+  })
+
+  it('AC-CIE-03 devuelve el cierre existente sin duplicar registros', () => {
+    const user = createUser()
+    addIncome(user, '2020-01', [150_000, 90_000, 60_000])
+
+    const first = closeMonth(user.id, '2020-01')
+    const second = closeMonth(user.id, '2020-01')
+
+    expect(second).toEqual(first)
+    expect(closureCount(user.id, '2020-01')).toBe(1)
+    expect(balanceCount(user.id, '2020-01')).toBe(3)
+  })
+
+  it('AC-CIE-04 bloquea cierres fuera de orden y arrastra el último cierre', () => {
+    const user = createUser()
+    addIncome(user, '2020-01', [150_000, 90_000, 60_000])
+    addExpenses(user, '2020-01', [160_000, 80_000, 50_000])
+    addIncome(user, '2020-02', [150_000, 90_000, 60_000])
+    addExpenses(user, '2020-02', [130_000, 90_000, 60_000])
+
+    expect(getMonth(user.id, '2020-02').canClose).toBe(false)
+    expect(() => closeMonth(user.id, '2020-02')).toThrow(
+      expect.objectContaining({ code: 'MONTH_STATE_CONFLICT' }),
+    )
+
+    closeMonth(user.id, '2020-01')
+    const february = closeMonth(user.id, '2020-02')
+
+    expect(february.categories.map((category) => category.carryInCents)).toEqual([
+      -10_000,
+      10_000,
+      10_000,
+    ])
+    expect(february.categories.map((category) => category.availableCents)).toEqual([
+      10_000,
+      10_000,
+      10_000,
+    ])
+  })
+
+  it('AC-DEU-03 conserva deuda en la misma categoría si no se cubre', () => {
+    const user = createUser()
+    addIncome(user, '2020-01', [150_000, 90_000, 60_000])
+    addExpenses(user, '2020-01', [160_000, 80_000, 50_000])
+    closeMonth(user.id, '2020-01')
+    addIncome(user, '2020-02', [150_000, 90_000, 60_000])
+    addExpenses(user, '2020-02', [150_000, 90_000, 60_000])
+
+    const february = closeMonth(user.id, '2020-02')
+
+    expect(february.categories.map((category) => category.availableCents)).toEqual([
+      -10_000,
+      10_000,
+      10_000,
+    ])
+    expect(february.categories.map((category) => category.debtCents)).toEqual([
+      10_000,
+      0,
+      0,
+    ])
+  })
+
+  it('AC-CIE-05 permite cerrar mes vacío y lista los meses descendente con límite', () => {
+    const user = createUser()
+    addIncome(user, '2020-01', [150_000, 90_000, 60_000])
+    closeMonth(user.id, '2020-01')
+    closeMonth(user.id, '2020-03')
+
+    const emptyClosure = getMonth(user.id, '2020-03').closure
+    expect(emptyClosure?.categories.map((category) => category.availableCents)).toEqual([
+      150_000,
+      90_000,
+      60_000,
+    ])
+    expect(emptyClosure?.categories.map((category) => category.carryInCents)).toEqual([
+      150_000,
+      90_000,
+      60_000,
+    ])
+
+    const months = listMonths(user.id, 3).data
+    expect(months.map((month) => month.month)).toEqual([
+      toMonthInPanama(),
+      '2020-03',
+      '2020-01',
+    ])
+    expect(listMonths(user.id, 2).data).toHaveLength(2)
+  })
+
+  it('obtiene el detalle cerrado guardado y aísla cierres por usuario', () => {
+    const owner = createUser()
+    const other = createUser()
+    addIncome(owner, '2020-01', [150_000, 90_000, 60_000])
+    const closure = closeMonth(owner.id, '2020-01')
+
+    expect(getMonth(owner.id, '2020-01')).toEqual({
+      month: '2020-01',
+      status: 'closed',
+      canClose: false,
+      closure,
+    })
+    expect(getMonth(other.id, '2020-01')).toMatchObject({
+      month: '2020-01',
+      status: 'open',
+      closure: null,
+    })
+  })
+
+  it('AC-CIE-06 revierte cierre y balances si falla una inserción', () => {
+    const user = createUser()
+    const category = user.categories[1]
+    if (!category) throw new Error('Debe existir la segunda categoría')
+    addIncome(user, '2020-01', [150_000, 90_000, 60_000])
+    getSqlite().exec(
+      `CREATE TRIGGER reject_month_balance BEFORE INSERT ON month_category_balances
+       WHEN NEW.category_id = '${category.id}'
+       BEGIN SELECT RAISE(ABORT, 'balance rejected'); END`,
+    )
+
+    expect(() => closeMonth(user.id, '2020-01')).toThrow()
+    expect(closureCount(user.id, '2020-01')).toBe(0)
+    expect(balanceCount(user.id, '2020-01')).toBe(0)
+
+    getSqlite().exec('DROP TRIGGER reject_month_balance')
+  })
+
+  it('rechaza meses inválidos y futuros', () => {
+    const user = createUser()
+
+    expect(() => getMonth(user.id, '2026-2')).toThrow(
+      expect.objectContaining({ code: 'BAD_REQUEST' }),
+    )
+    expect(() => closeMonth(user.id, '2999-01')).toThrow(
+      expect.objectContaining({ code: 'FUTURE_MONTH' }),
+    )
+  })
+})
