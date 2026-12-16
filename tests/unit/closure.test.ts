@@ -57,7 +57,80 @@ describe('dominio de cierre mensual', () => {
     })
   })
 
-  it('paga deuda solo al tener disponible positivo', () => {
-    expect(calculateCategoryClose({ categoryId: 'a', categoryName: 'A', percentageBp: 5000, carryInCents: -10_000, assignedCents: 150_000, spentCents: 130_000 }).closingBalanceCents).toBe(10_000)
+  it('AC-CIE-01 calcula la fórmula de cierre exacta en centavos', () => {
+    const values = [
+      calculateCategoryClose({ categoryId: 'a', categoryName: 'A', percentageBp: 5000, carryInCents: 0, assignedCents: 150_000, spentCents: 160_000 }),
+      calculateCategoryClose({ categoryId: 'b', categoryName: 'B', percentageBp: 3000, carryInCents: 0, assignedCents: 90_000, spentCents: 80_000 }),
+      calculateCategoryClose({ categoryId: 'c', categoryName: 'C', percentageBp: 2000, carryInCents: 0, assignedCents: 60_000, spentCents: 50_000 }),
+    ]
+
+    expect(values.map((value) => value.closingBalanceCents)).toEqual([-10_000, 10_000, 10_000])
+    expect(values.every((value) => value.closingBalanceCents === value.carryInCents + value.assignedCents - value.spentCents)).toBe(true)
+  })
+
+  it('AC-DEU-01 y AC-DEU-05 mantiene deuda y sobrante separados', () => {
+    const values = [
+      calculateCategoryClose({ categoryId: 'a', categoryName: 'A', percentageBp: 5000, carryInCents: 0, assignedCents: 150_000, spentCents: 160_000 }),
+      calculateCategoryClose({ categoryId: 'b', categoryName: 'B', percentageBp: 3000, carryInCents: 0, assignedCents: 90_000, spentCents: 80_000 }),
+      calculateCategoryClose({ categoryId: 'c', categoryName: 'C', percentageBp: 2000, carryInCents: 0, assignedCents: 60_000, spentCents: 50_000 }),
+    ]
+
+    expect(values.map((value) => value.debtCents)).toEqual([10_000, 0, 0])
+    expect(values.map((value) => value.surplusCents)).toEqual([0, 10_000, 10_000])
+    expect(sumCloseTotals(values)).toMatchObject({
+      availableCents: 10_000,
+      debtCents: 10_000,
+      surplusCents: 20_000,
+    })
+  })
+
+  it('AC-DEU-02 paga deuda en su categoría y conserva el sobrante ajeno', () => {
+    const paid = calculateCategoryClose({
+      categoryId: 'a',
+      categoryName: 'A',
+      percentageBp: 5000,
+      carryInCents: -10_000,
+      assignedCents: 150_000,
+      spentCents: 130_000,
+    })
+    const surplus = calculateCategoryClose({
+      categoryId: 'b',
+      categoryName: 'B',
+      percentageBp: 3000,
+      carryInCents: 10_000,
+      assignedCents: 90_000,
+      spentCents: 90_000,
+    })
+
+    expect(paid.closingBalanceCents).toBe(10_000)
+    expect(paid.debtCents).toBe(0)
+    expect(surplus.closingBalanceCents).toBe(10_000)
+  })
+
+  it('AC-DEU-03 conserva deuda sin reducirla cuando se gasta todo lo asignado', () => {
+    const closing = calculateCategoryClose({
+      categoryId: 'a',
+      categoryName: 'A',
+      percentageBp: 5000,
+      carryInCents: -10_000,
+      assignedCents: 150_000,
+      spentCents: 150_000,
+    })
+
+    expect(closing.closingBalanceCents).toBe(-10_000)
+    expect(closing.debtCents).toBe(10_000)
+  })
+
+  it('AC-DEU-04 suma el arrastre positivo al disponible de la misma categoría', () => {
+    const nextMonth = calculateCategoryClose({
+      categoryId: 'a',
+      categoryName: 'A',
+      percentageBp: 5000,
+      carryInCents: 10_000,
+      assignedCents: 5_000,
+      spentCents: 3_000,
+    })
+
+    expect(nextMonth.availableCents).toBe(12_000)
   })
 })

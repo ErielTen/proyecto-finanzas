@@ -2,11 +2,11 @@ import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { fetch, setup } from '@nuxt/test-utils/e2e'
 import { closeMonth, getMonth, listMonths } from '../../server/services/months'
-import { toMonthInPanama } from '../../shared/domain/dates'
+import { toDateInPanama, toMonthInPanama } from '../../shared/domain/dates'
 import { closeDatabase, getDb, getSqlite } from '../../server/utils/database'
 
 const directory = mkdtempSync(join(tmpdir(), 'finanzas-months-'))
@@ -174,6 +174,19 @@ async function registerApiUser() {
   return { userId: (response.body as { user: { id: string } }).user.id, cookie }
 }
 
+async function getApiCategories(cookie: string) {
+  const response = await apiRequest('/api/categories', { headers: { cookie } })
+  expect(response.status).toBe(200)
+  return (response.body as { data: { id: string; name: string }[] }).data
+}
+
+function movementCount(table: 'incomes' | 'expenses', userId: string): number {
+  const row = getSqlite()
+    .prepare(`SELECT COUNT(*) AS count FROM ${table} WHERE user_id = ?`)
+    .get(userId) as { count: number }
+  return row.count
+}
+
 describe('servicio de meses', async () => {
   afterAll(() => {
     closeDatabase()
@@ -236,6 +249,24 @@ describe('servicio de meses', async () => {
     ])
   })
 
+  it('AC-DEU-02 paga deuda en su categoría y conserva el sobrante ajeno', () => {
+    const user = createUser()
+    addIncome(user, '2020-02', [150_000, 90_000, 60_000])
+    addExpenses(user, '2020-02', [160_000, 80_000, 50_000])
+    closeMonth(user.id, '2020-02')
+
+    addIncome(user, '2020-03', [150_000, 90_000, 60_000])
+    addExpenses(user, '2020-03', [130_000, 90_000, 60_000])
+    const paid = closeMonth(user.id, '2020-03')
+
+    expect(paid.categories.map((category) => category.availableCents)).toEqual([
+      10_000,
+      10_000,
+      10_000,
+    ])
+    expect(paid.categories.map((category) => category.debtCents)).toEqual([0, 0, 0])
+  })
+
   it('AC-DEU-03 conserva deuda en la misma categoría si no se cubre', () => {
     const user = createUser()
     addIncome(user, '2020-01', [150_000, 90_000, 60_000])
@@ -256,12 +287,21 @@ describe('servicio de meses', async () => {
       0,
       0,
     ])
+
+    for (const month of ['2020-03', '2020-04']) {
+      addIncome(user, month, [150_000, 90_000, 60_000])
+      addExpenses(user, month, [150_000, 90_000, 60_000])
+      const closure = closeMonth(user.id, month)
+      expect(closure.categories[0]?.debtCents).toBe(10_000)
+      expect(closure.categories[0]?.availableCents).toBe(-10_000)
+    }
   })
 
-  it('AC-CIE-05 permite cerrar mes vacío y lista los meses descendente con límite', () => {
+  it('AC-CIE-05 y AC-DEU-04 permiten cierre vacío y arrastran el sobrante', () => {
     const user = createUser()
     addIncome(user, '2020-01', [150_000, 90_000, 60_000])
     closeMonth(user.id, '2020-01')
+    expect(closureCount(user.id, '2020-02')).toBe(0)
     closeMonth(user.id, '2020-03')
 
     const emptyClosure = getMonth(user.id, '2020-03').closure
@@ -318,8 +358,31 @@ describe('servicio de meses', async () => {
     expect(() => closeMonth(user.id, '2020-01')).toThrow()
     expect(closureCount(user.id, '2020-01')).toBe(0)
     expect(balanceCount(user.id, '2020-01')).toBe(0)
+    expect(getMonth(user.id, '2020-01')).toMatchObject({ status: 'open', closure: null })
 
     getSqlite().exec('DROP TRIGGER reject_month_balance')
+  })
+
+  it('AC-MES-04 no cierra automáticamente el mes actual al consultarlo en su último día', () => {
+    const user = createUser()
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-31T17:00:00.000Z'))
+
+    try {
+      addIncome(user, '2026-11', [150_000, 90_000, 60_000])
+
+      const currentMonth = getMonth(user.id, '2026-12')
+      const listedCurrentMonth = listMonths(user.id, 12).data.find(
+        (month) => month.month === '2026-12',
+      )
+
+      expect(currentMonth.status).toBe('open')
+      expect(listedCurrentMonth?.status).toBe('open')
+      expect(closureCount(user.id, '2026-11')).toBe(0)
+      expect(closureCount(user.id, '2026-12')).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('rechaza meses inválidos y futuros', () => {
@@ -400,7 +463,7 @@ describe('servicio de meses', async () => {
     })
   })
 
-  it('GET /api/months/:month devuelve open sin revelar actividad de otros usuarios', async () => {
+  it('AC-AUTH-03 mantiene la vista mensual propia sin revelar cierres ajenos', async () => {
     const closureOwner = await registerApiUser()
     const movementOwner = await registerApiUser()
     const user = await registerApiUser()
@@ -446,6 +509,54 @@ describe('servicio de meses', async () => {
       expect(response.status).toBe(empty.status)
       expect(response.body).toEqual({ ...(empty.body as object), month })
     }
+  })
+
+  it('AC-CIE-01 y AC-DEU-01 cierra tres categorías con la fórmula y deuda aislada', async () => {
+    const user = await registerApiUser()
+    const categories = await getApiCategories(user.cookie)
+    expect(categories).toHaveLength(3)
+
+    const income = await apiRequest('/api/incomes', {
+      method: 'POST',
+      headers: { cookie: user.cookie },
+      body: { amountCents: 300_000, occurredOn: '2020-05-15' },
+    })
+    expect(income.status).toBe(201)
+
+    for (const [index, amountCents] of [160_000, 80_000, 50_000].entries()) {
+      const categoryId = categories[index]?.id
+      if (!categoryId) throw new Error('Deben existir tres categorías')
+      const expense = await apiRequest('/api/expenses', {
+        method: 'POST',
+        headers: { cookie: user.cookie },
+        body: { categoryId, amountCents, occurredOn: '2020-05-20' },
+      })
+      expect(expense.status).toBe(201)
+    }
+
+    const closure = await apiRequest('/api/months/2020-05/close', {
+      method: 'POST',
+      headers: { cookie: user.cookie },
+      body: { confirm: true },
+    })
+
+    expect(closure.status).toBe(200)
+    expect((closure.body as { categories: { availableCents: number; debtCents: number }[] }).categories.map((category) => category.availableCents)).toEqual([
+      -10_000,
+      10_000,
+      10_000,
+    ])
+    expect((closure.body as { categories: { debtCents: number }[] }).categories.map((category) => category.debtCents)).toEqual([
+      10_000,
+      0,
+      0,
+    ])
+    expect((closure.body as { totals: { debtCents: number; surplusCents: number } }).totals).toMatchObject({
+      debtCents: 10_000,
+      surplusCents: 20_000,
+    })
+    expect(closureCount(user.userId, '2020-05')).toBe(1)
+    expect(balanceCount(user.userId, '2020-05')).toBe(3)
   })
 
   it('POST /api/months/:month/close exige JSON y confirmación verdadera', async () => {
@@ -496,9 +607,86 @@ describe('servicio de meses', async () => {
     })
     expect(confirmed.status).toBe(200)
     expect((confirmed.body as { status: string }).status).toBe('closed')
+
+    const categories = await getApiCategories(user.cookie)
+    const categoryId = categories[0]?.id
+    if (!categoryId) throw new Error('Debe existir una categoría del usuario')
+    const afterCloseIncome = await apiRequest('/api/incomes', {
+      method: 'POST',
+      headers: { cookie: user.cookie },
+      body: { amountCents: 1, occurredOn: '2020-01-15' },
+    })
+    expect(afterCloseIncome.status).toBe(409)
+    expect((afterCloseIncome.body as ErrorBody).error.code).toBe('MONTH_CLOSED')
+
+    const afterCloseExpense = await apiRequest('/api/expenses', {
+      method: 'POST',
+      headers: { cookie: user.cookie },
+      body: { categoryId, amountCents: 1, occurredOn: '2020-01-15' },
+    })
+    expect(afterCloseExpense.status).toBe(409)
+    expect((afterCloseExpense.body as ErrorBody).error.code).toBe('MONTH_CLOSED')
   })
 
-  it('POST /api/months/:month/close serializa cierres concurrentes en un único cierre', async () => {
+  it('AC-MES-02 y AC-VAL-01 rechazan fechas futuras y montos inválidos sin guardar movimientos', async () => {
+    const user = await registerApiUser()
+    const categories = await getApiCategories(user.cookie)
+    const categoryId = categories[0]?.id
+    if (!categoryId) throw new Error('Debe existir una categoría del usuario')
+    const futureDate = toDateInPanama(new Date(Date.now() + 2 * 86_400_000))
+
+    const futureIncome = await apiRequest('/api/incomes', {
+      method: 'POST',
+      headers: { cookie: user.cookie },
+      body: { amountCents: 100, occurredOn: futureDate },
+    })
+    expect(futureIncome.status).toBe(422)
+    expect((futureIncome.body as ErrorBody).error.code).toBe('FUTURE_DATE')
+
+    const futureExpense = await apiRequest('/api/expenses', {
+      method: 'POST',
+      headers: { cookie: user.cookie },
+      body: { categoryId, amountCents: 100, occurredOn: futureDate },
+    })
+    expect(futureExpense.status).toBe(422)
+    expect((futureExpense.body as ErrorBody).error.code).toBe('FUTURE_DATE')
+
+    for (const amountCents of [0, -1, 1.5, 10_000_000_000, '100']) {
+      const income = await apiRequest('/api/incomes', {
+        method: 'POST',
+        headers: { cookie: user.cookie },
+        body: { amountCents, occurredOn: '2020-06-15' },
+      })
+      expect(income.status).toBe(422)
+      expect((income.body as ErrorBody).error.code).toBe('VALIDATION_ERROR')
+
+      const expense = await apiRequest('/api/expenses', {
+        method: 'POST',
+        headers: { cookie: user.cookie },
+        body: { categoryId, amountCents, occurredOn: '2020-06-15' },
+      })
+      expect(expense.status).toBe(422)
+      expect((expense.body as ErrorBody).error.code).toBe('VALIDATION_ERROR')
+    }
+
+    expect(movementCount('incomes', user.userId)).toBe(0)
+    expect(movementCount('expenses', user.userId)).toBe(0)
+  })
+
+  it('AC-VAL-03 devuelve 400 BAD_REQUEST para un mes malformado en rutas de meses', async () => {
+    const user = await registerApiUser()
+    for (const path of ['/api/months/2026-2', '/api/months/2026-2/close']) {
+      const response = await apiRequest(path, {
+        method: path.endsWith('/close') ? 'POST' : 'GET',
+        headers: { cookie: user.cookie },
+        ...(path.endsWith('/close') ? { body: { confirm: true } } : {}),
+      })
+      expect(response.status).toBe(400)
+      expect((response.body as ErrorBody).error.code).toBe('BAD_REQUEST')
+    }
+  })
+
+  it('AC-CIE-03 serializa cierres concurrentes en un único cierre', async () => {
     const user = await registerApiUser()
     const responses = await Promise.all(
       Array.from({ length: 2 }, () =>
@@ -511,6 +699,7 @@ describe('servicio de meses', async () => {
     )
 
     expect(responses.map((response) => response.status)).toEqual([200, 200])
+    expect(responses[1]?.body).toEqual(responses[0]?.body)
     expect(closureCount(user.userId, '2020-04')).toBe(1)
     expect(balanceCount(user.userId, '2020-04')).toBe(3)
   })
