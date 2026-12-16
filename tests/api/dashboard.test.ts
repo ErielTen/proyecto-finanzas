@@ -199,6 +199,9 @@ describe('API dashboard', async () => {
     const malformed = await request('/api/dashboard?month=2020-2', { cookie: user.cookie })
     expect(malformed.status).toBe(400)
 
+    const duplicated = await request('/api/dashboard?month=2020-01&month=2020-02', { cookie: user.cookie })
+    expect(duplicated.status).toBe(400)
+
     const future = await request('/api/dashboard?month=2999-01', { cookie: user.cookie })
     expect(future.status).toBe(422)
     expect((future.body as { error: { code: string } }).error.code).toBe('FUTURE_MONTH')
