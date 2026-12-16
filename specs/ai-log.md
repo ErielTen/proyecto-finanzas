@@ -670,3 +670,49 @@ pantalla de configuración con indicador de suma.
 - La creación de ingresos nuevos y su reparto por API quedan en #5; ya se probó
   el dominio `allocateIncome` con los porcentajes nuevos.
 - Falta abrir el PR, esperar CI y revisión del subagente `revisor`.
+
+---
+
+## AI-011 - Configuración de permisos de opencode
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-15 |
+| Issue | Sin issue: solicitud directa del usuario |
+| Agente | `codigo` (orquestador principal) |
+| Rama | `feat/6-categorias` |
+| Commits | `e565a90` y esta entrada |
+| Estado | Terminado |
+
+### Tarea
+
+Crear `opencode.jsonc` en la raíz con la política de permisos de shell solicitada
+por el usuario y publicarla en un commit.
+
+### Archivos
+
+- `opencode.jsonc`
+- `specs/ai-log.md` (esta entrada)
+
+### Decisiones
+
+- Se permite cualquier comando de shell.
+- Se deniegan explícitamente `git push --force *` y `git push -f *`.
+- El archivo se agrega tal como lo pidió el usuario, sin otros cambios de
+  configuración.
+- El commit viaja en la rama `feat/6-categorias` porque el usuario lo solicitó
+  antes de continuar esa tarea; se documenta en el PR #14 para que la revisión
+  no lo trate como un cambio funcional oculto.
+
+### Pruebas
+
+- No aplica: cambio de configuración sin código ejecutable.
+- Se verificó que el archivo JSONC se creó en la raíz y que el commit se publicó
+  en `origin/feat/6-categorias`.
+
+### Riesgos y pendientes
+
+- El commit de configuración queda incluido en el PR #14 aunque no pertenece al
+  alcance funcional de categorías; se justifica por la solicitud directa del
+  usuario.
+- La política de permisos debe revisarse si cambia el flujo de Git del proyecto.
