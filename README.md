@@ -51,7 +51,7 @@ Requieren issue, migración y pruebas propias.
 - **API REST** en `server/api` con validación **Zod**
 - **SQLite** con **Drizzle ORM** y **better-sqlite3**
 - **JWT HS256** en cookie `HttpOnly` (`jose`) y **bcrypt** para contraseñas
-- **MCP local** de solo lectura para el asistente de IA
+- **MCP local** de solo lectura para el asistente de IA (pendiente de implementación ejecutable)
 - **Vitest** + `@nuxt/test-utils` para pruebas
 - **ESLint** + `nuxt typecheck` para calidad
 - **GitHub Actions** para CI
