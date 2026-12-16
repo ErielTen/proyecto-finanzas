@@ -1385,3 +1385,49 @@ Añadir cobertura de componente para Task 5 de `/months`, asociada a `AC-UI-04`:
 ### Riesgos y pendientes
 
 - La verificación manual en navegador del checklist original de Task 5 sigue pendiente; esta entrada acredita la cobertura automatizada solicitada, no reemplaza esa verificación.
+
+---
+
+## AI-024 — Regresión de cierres, deuda y API de meses
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-16 |
+| Issue | #8 |
+| Agente | `pruebas` (subagente) |
+| Rama | `feat/8-cierre` |
+| Commits | `b1066cde84d287aadd513f26b268acb465e9dff0` |
+| Estado | Terminado; pendiente aclaración documental de AC-AUTH-03 |
+
+### Tarea
+
+Ampliar las pruebas unitarias de dominio y de integración de meses para AC-CIE-01..06, AC-DEU-01..05, AC-MES-02/04, AC-VAL-01/03 y AC-AUTH-03. Buscar defectos de cálculo en cierre/deuda y ejecutar las puertas de calidad indicadas por Task 6.
+
+### Archivos
+
+- `tests/unit/closure.test.ts`
+- `tests/api/months.test.ts`
+- `.superpowers/sdd/task-6-report.md`
+- `specs/ai-log.md` (esta entrada)
+
+### Decisiones
+
+- No se modificó código de producción: los casos cubiertos pasaron sin defectos del cierre reproducibles.
+- Para la consulta mensual de otro usuario, se conserva la respuesta neutral del estado propio (`200 open` si no hay estado propio); la ruta usa `YYYY-MM` y no ofrece una referencia a un cierre ajeno por ID. La instrucción del usuario confirma ajustar AC-AUTH-03 para no requerir un oráculo de actividad. La actualización del texto de aceptación corresponde a requisitos y queda pendiente.
+- Las rutas de meses no reciben UUID; se prueba `400 BAD_REQUEST` ante selector mensual malformado. Las rutas de recursos direccionados por UUID están cubiertas en las suites de ingresos/gastos.
+- No existe script de cobertura en `package.json`; no se midió cobertura instrumentada.
+
+### Pruebas
+
+- `npx vitest run tests/unit/closure.test.ts tests/api/months.test.ts` — 2 archivos, 28 pruebas aprobadas.
+- `npm run lint` — correcto.
+- `npm run typecheck` — correcto.
+- `npm run test` — 12 archivos y 94 pruebas aprobadas; suite UI, 1 archivo y 5 pruebas aprobadas.
+- `npm run build` — correcto; advertencias no bloqueantes por `css.devSourcemap` deprecado y tiempos de callbacks de plugins.
+- `npm run lint && npm run typecheck && npm run test && npm run build` — secuencia completa correcta.
+- `.github/workflows/ci.yml` — verificado: ejecuta lint, typecheck y pruebas cuando existe `package.json`; el preflight informa si falta sin ejecutar calidad.
+- `git diff --check` — sin errores.
+
+### Riesgos y pendientes
+
+- Requisitos debe aclarar AC-AUTH-03 para los meses, que no son recursos direccionables por ID; la implementación actual evita revelar actividad ajena conforme a la decisión previa de #8 y la aclaración del usuario.
