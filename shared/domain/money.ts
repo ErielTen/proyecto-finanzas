@@ -1,6 +1,46 @@
 export const BASIS_POINTS_TOTAL = 10_000
 export const MAX_AMOUNT_CENTS = 9_999_999_999
 
+export interface CategoryCloseValues {
+  categoryId: string
+  categoryName: string
+  percentageBp: number
+  carryInCents: number
+  assignedCents: number
+  spentCents: number
+}
+
+export interface CategoryCloseResult extends CategoryCloseValues {
+  closingBalanceCents: number
+  availableCents: number
+  debtCents: number
+  surplusCents: number
+}
+
+export function calculateCategoryClose(input: CategoryCloseValues): CategoryCloseResult {
+  const closingBalanceCents =
+    input.carryInCents + input.assignedCents - input.spentCents
+
+  return {
+    ...input,
+    closingBalanceCents,
+    availableCents: closingBalanceCents,
+    debtCents: Math.max(0, -closingBalanceCents),
+    surplusCents: Math.max(0, closingBalanceCents),
+  }
+}
+
+export function sumCloseTotals(items: CategoryCloseResult[]) {
+  return {
+    carryInCents: items.reduce((total, item) => total + item.carryInCents, 0),
+    assignedCents: items.reduce((total, item) => total + item.assignedCents, 0),
+    spentCents: items.reduce((total, item) => total + item.spentCents, 0),
+    availableCents: items.reduce((total, item) => total + item.availableCents, 0),
+    debtCents: items.reduce((total, item) => total + item.debtCents, 0),
+    surplusCents: items.reduce((total, item) => total + item.surplusCents, 0),
+  }
+}
+
 export function sumCents(values: number[]): number {
   return values.reduce((total, value) => total + value, 0)
 }
