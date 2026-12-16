@@ -1480,7 +1480,7 @@ Cerrar la ambigüedad de aislamiento en `GET /api/months/:month` detectada por l
 | Issue | #9 |
 | Agente | codigo |
 | Rama | feat/9-dashboard |
-| Commits | b1d2032, a777a49 |
+| Commits | b1d2032, a777a49, 6823dd1, 3482e8a |
 | Estado | Pull request 21 pendiente de revisión y merge |
 
 ### Tarea
@@ -1506,11 +1506,13 @@ Completar el dashboard mensual y actualizar el README con ejecución local, migr
 
 ### Pruebas
 
-- Node: 98 pruebas aprobadas.
-- UI: 5 pruebas aprobadas.
+- Node: 99 pruebas aprobadas en 13 archivos.
+- UI: 6 pruebas aprobadas en 2 archivos.
+- API dashboard: 5 pruebas aprobadas.
 - lint y typecheck aprobados.
 - build aprobado.
 
 ### Riesgos y pendientes
 
 - Falta revisión especializada, CI completa y merge de PR 21 a develop.
+- Corrección posterior registrada por commit 3482e8a: aviso de deuda en UI, imports guardados del cierre e aislamiento multiusuario.
