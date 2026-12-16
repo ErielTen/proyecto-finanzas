@@ -2,7 +2,10 @@ import { z } from 'zod'
 import Database from 'better-sqlite3'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
+import { drizzle } from 'drizzle-orm/better-sqlite3'
+import * as schema from '../server/database/schema'
 import { getDashboard } from '../server/services/dashboard'
+import { AppError } from '../server/utils/errors'
 
 export function getMcpUserId(): string {
   const parsed = z.uuid().safeParse(process.env.FINANZAS_USER_ID)
@@ -22,9 +25,12 @@ export async function getMonthSummary(month: string) {
 
   const databasePath = process.env.DATABASE_PATH ?? './data/finanzas.db'
   const readonly = openReadonlyDatabase(databasePath)
-  readonly.close()
-
-  return getDashboard(userId, parsed.data)
+  try {
+    const database = drizzle(readonly, { schema })
+    return getDashboard(userId, parsed.data, database)
+  } finally {
+    readonly.close()
+  }
 }
 
 export function createMcpServer(): McpServer {
@@ -53,10 +59,15 @@ export function createMcpServer(): McpServer {
         structuredContent: summary,
       }
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Error de resumen'
+      if (error instanceof AppError) {
+        return {
+          isError: true,
+          content: [{ type: 'text', text: JSON.stringify({ code: error.code, message: error.message }) }],
+        }
+      }
       return {
         isError: true,
-        content: [{ type: 'text', text: message }],
+        content: [{ type: 'text', text: JSON.stringify({ code: 'INTERNAL_ERROR', message: 'Error interno del servidor' }) }],
       }
     }
   })

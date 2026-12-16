@@ -1570,7 +1570,7 @@ Completar el registro final de la implementacion del dashboard y registrar la va
 | Issue | #2, #10 |
 | Agente | codigo / revisor |
 | Rama | feat/2-mcp-readonly |
-| Commits | pendiente |
+| Commits | 2c1b80f |
 | Estado | Implementacion pendiente de pruebas, revision y merge |
 
 ### Tarea

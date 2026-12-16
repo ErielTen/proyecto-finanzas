@@ -1,4 +1,5 @@
 import { and, asc, eq, lt, desc, inArray } from 'drizzle-orm'
+import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import {
   categories,
   expenses,
@@ -9,7 +10,10 @@ import {
 } from '../database/schema'
 import { isValidMonth, isFutureMonth } from '../../shared/domain/dates'
 import { getDb } from '../utils/database'
+import type * as schema from '../database/schema'
 import { badRequest, conflict, unprocessable } from '../utils/errors'
+
+export type DashboardDatabase = BetterSQLite3Database<typeof schema>
 
 export interface DashboardCategory {
   categoryId: string
@@ -38,14 +42,14 @@ export interface DashboardView {
   }
 }
 
-function pendingPreviousMovement(userId: string, month: string): boolean {
-  const movements = getDb()
+function pendingPreviousMovement(database: DashboardDatabase, userId: string, month: string): boolean {
+  const movements = database
     .select({ yearMonth: incomes.yearMonth })
     .from(incomes)
     .where(and(eq(incomes.userId, userId), lt(incomes.yearMonth, month)))
     .all()
     .concat(
-      getDb()
+      database
         .select({ yearMonth: expenses.yearMonth })
         .from(expenses)
         .where(and(eq(expenses.userId, userId), lt(expenses.yearMonth, month)))
@@ -54,7 +58,7 @@ function pendingPreviousMovement(userId: string, month: string): boolean {
 
   const distinct = new Set(movements.map((item) => item.yearMonth))
   for (const movementMonth of distinct) {
-    const closure = getDb()
+    const closure = database
       .select({ id: monthClosures.id })
       .from(monthClosures)
       .where(and(eq(monthClosures.userId, userId), eq(monthClosures.yearMonth, movementMonth)))
@@ -64,8 +68,8 @@ function pendingPreviousMovement(userId: string, month: string): boolean {
   return false
 }
 
-function latestCarryIn(userId: string, month: string): Map<string, number> {
-  const latest = getDb()
+function latestCarryIn(database: DashboardDatabase, userId: string, month: string): Map<string, number> {
+  const latest = database
     .select({ id: monthClosures.id, yearMonth: monthClosures.yearMonth })
     .from(monthClosures)
     .where(and(eq(monthClosures.userId, userId), lt(monthClosures.yearMonth, month)))
@@ -76,7 +80,7 @@ function latestCarryIn(userId: string, month: string): Map<string, number> {
   const result = new Map<string, number>()
   if (!latest) return result
 
-  const balances = getDb()
+  const balances = database
     .select({
       categoryId: monthCategoryBalances.categoryId,
       closingBalanceCents: monthCategoryBalances.closingBalanceCents,
@@ -91,20 +95,20 @@ function latestCarryIn(userId: string, month: string): Map<string, number> {
   return result
 }
 
-export function getDashboard(userId: string, month: string): DashboardView {
+export function getDashboard(userId: string, month: string, database: DashboardDatabase = getDb()): DashboardView {
   if (!isValidMonth(month)) throw badRequest('Mes inválido')
   if (isFutureMonth(month)) throw unprocessable('FUTURE_MONTH', 'El mes no puede ser futuro')
-  if (pendingPreviousMovement(userId, month)) {
+  if (pendingPreviousMovement(database, userId, month)) {
     throw conflict('MONTH_STATE_CONFLICT', 'Hay meses anteriores con movimientos sin cierre')
   }
 
-  const closure = getDb()
+  const closure = database
     .select()
     .from(monthClosures)
     .where(and(eq(monthClosures.userId, userId), eq(monthClosures.yearMonth, month)))
     .get()
 
-  const ownedCategories = getDb()
+  const ownedCategories = database
     .select({
       id: categories.id,
       name: categories.name,
@@ -117,7 +121,7 @@ export function getDashboard(userId: string, month: string): DashboardView {
     .all()
 
   if (closure) {
-    const stored = getDb()
+    const stored = database
       .select({
         categoryId: monthCategoryBalances.categoryId,
         categoryName: categories.name,
@@ -161,11 +165,11 @@ export function getDashboard(userId: string, month: string): DashboardView {
     return { month, status: 'closed', currency: 'USD', categories: dashboardCategories, totals }
   }
 
-  const carryIn = latestCarryIn(userId, month)
+  const carryIn = latestCarryIn(database, userId, month)
   const categoryIds = ownedCategories.map((category) => category.id)
 
   const incomeAllocationsByCategory = categoryIds.length
-    ? getDb()
+    ? database
         .select({
           categoryId: incomeAllocations.categoryId,
           amountCents: incomeAllocations.amountCents,
@@ -182,7 +186,7 @@ export function getDashboard(userId: string, month: string): DashboardView {
   }
 
   const expenseRows = categoryIds.length
-    ? getDb()
+    ? database
         .select({ categoryId: expenses.categoryId, amountCents: expenses.amountCents })
         .from(expenses)
         .where(and(eq(expenses.userId, userId), eq(expenses.yearMonth, month), inArray(expenses.categoryId, categoryIds)))

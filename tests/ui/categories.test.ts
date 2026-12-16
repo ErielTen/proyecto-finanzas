@@ -26,10 +26,11 @@ describe('pantalla categorías (AC-UI-01)', () => {
     await flushPromises()
 
     const button = wrapper.get('button[type="submit"]')
+    const percentageInputs = wrapper.findAll('input[inputmode="decimal"]')
+    expect(percentageInputs.map((input) => (input.element as HTMLInputElement).value)).toEqual(['50', '30', '20'])
     expect(wrapper.text()).toContain('100.00%')
     expect((button.element as HTMLButtonElement).disabled).toBe(false)
 
-    const percentageInputs = wrapper.findAll('input[inputmode="decimal"]')
     await percentageInputs[0]!.setValue('49.99')
     await flushPromises()
 
