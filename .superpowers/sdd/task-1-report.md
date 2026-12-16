@@ -36,4 +36,4 @@ Los criterios de persistencia, orden cronológico, idempotencia, atomicidad, API
 
 ## Commit
 
-Pendiente al redactar este reporte. Commit previsto: `feat(cierre): agrega dominio de balances` con pie `Refs #8`.
+- `50ba78b feat(cierre): agrega dominio de balances` — pie `Refs #8`.
