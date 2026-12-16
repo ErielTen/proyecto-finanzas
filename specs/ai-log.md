@@ -1177,3 +1177,66 @@ endpoints ni UI.
   concurrencia entre solicitudes HTTP y mutaciones tras cierre se validarán en
   Task 4. La transacción inmediata, filtro de usuario e idempotencia ya están
   implementados en el servicio.
+
+---
+
+## AI-020 — Endpoints HTTP de meses y cierre manual
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-16 |
+| Issue | #8 |
+| Agente | `codigo` (subagente) |
+| Rama | `feat/8-cierre` |
+| Commits | `8db4015` (API); este commit agrega AI-020 |
+| Estado | Task 4 terminado; verificación completa |
+
+### Tarea
+
+Exponer listado de meses, detalle y cierre manual como rutas Nitro autenticadas,
+sin modificar el contrato ni el comportamiento de `server/services/months.ts`.
+
+### Archivos
+
+- `server/api/months/index.get.ts`
+- `server/api/months/[month].get.ts`
+- `server/api/months/[month]/close.post.ts`
+- `tests/api/months.test.ts`
+- `.superpowers/sdd/task-4-report.md`
+- `CHANGELOG.md`
+- `specs/ai-log.md` (esta entrada)
+
+### Decisiones
+
+- La autenticación ocurre antes de validar parámetros; errores de mes mal formado
+  son 400, meses futuros 422 `FUTURE_MONTH`, y `limit` inválido 422
+  `VALIDATION_ERROR`.
+- El endpoint de cierre parsea una forma JSON permisiva y examina `confirm` por
+  separado para devolver `CONFIRMATION_REQUIRED` cuando falta o no es `true`.
+- Por decisión consultada durante Task 4, el detalle responde 404 cuando el
+  período solo contiene cierre o movimientos de otros usuarios. La ruta detecta
+  existencia; no devuelve ni incluye esos datos en la respuesta. El servicio
+  mensual permanece sin cambios.
+- El cierre concurrente se delega a la transacción inmediata e idempotente del
+  servicio existente.
+
+### Pruebas
+
+- RED: pruebas HTTP añadidas antes de las rutas; sin rutas, el fallback devolvió
+  HTML en vez del contrato esperado.
+- `npx vitest run tests/api/months.test.ts` — 1 archivo, 13 pruebas aprobadas.
+- `npm run test:api -- tests/api/months.test.ts` — 6 archivos, 56 pruebas
+  aprobadas.
+- `npm run test` — 12 archivos, 84 pruebas aprobadas.
+- `npm run lint` — sin errores.
+- `npm run typecheck` — sin errores.
+- `git diff --check` — sin errores.
+
+### Riesgos y pendientes
+
+- La regla de 404 para mes ajeno se implementa en el borde HTTP para no ampliar el
+  contrato de servicio. Si en el futuro se define identificador de recurso de
+  mes, revisar si esta comprobación temporal debe sustituirse por esa identidad.
+- No se revalidó aquí el bloqueo de ingresos/gastos después de un cierre; el
+  alcance de Task 4 es rutas mensuales y eso queda para pruebas integrales del
+  issue #8.
