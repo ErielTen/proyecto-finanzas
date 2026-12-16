@@ -1,0 +1,70 @@
+import { z } from 'zod'
+import Database from 'better-sqlite3'
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
+import { getDashboard } from '../server/services/dashboard'
+
+export function getMcpUserId(): string {
+  const parsed = z.uuid().safeParse(process.env.FINANZAS_USER_ID)
+  if (!parsed.success) throw new Error('USER_NOT_CONFIGURED')
+  return parsed.data
+}
+
+export function openReadonlyDatabase(path: string): Database.Database {
+  return new Database(path, { readonly: true, fileMustExist: true })
+}
+
+export async function getMonthSummary(month: string) {
+  const userId = getMcpUserId()
+  const monthSchema = z.string().regex(/^\d{4}-\d{2}$/)
+  const parsed = monthSchema.safeParse(month)
+  if (!parsed.success) throw new Error('Mes inválido')
+
+  const databasePath = process.env.DATABASE_PATH ?? './data/finanzas.db'
+  const readonly = openReadonlyDatabase(databasePath)
+  readonly.close()
+
+  return getDashboard(userId, parsed.data)
+}
+
+export function createMcpServer(): McpServer {
+  getMcpUserId()
+  const server = new McpServer({
+    name: 'finanzas',
+    version: '1.0.0',
+  })
+
+  server.registerTool('get_month_summary', {
+    title: 'Resumen mensual',
+    description: 'Devuelve el resumen financiero de solo lectura del usuario configurado.',
+    inputSchema: {
+      month: z.string().regex(/^\d{4}-\d{2}$/).optional(),
+    },
+  }, async ({ month }) => {
+    try {
+      const targetMonth = month ?? new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Panama',
+        year: 'numeric',
+        month: '2-digit',
+      }).format(new Date()).replace('/', '-')
+      const summary = await getMonthSummary(targetMonth)
+      return {
+        content: [{ type: 'text', text: JSON.stringify(summary) }],
+        structuredContent: summary,
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Error de resumen'
+      return {
+        isError: true,
+        content: [{ type: 'text', text: message }],
+      }
+    }
+  })
+
+  return server
+}
+
+export async function startMcpServer(): Promise<void> {
+  const server = createMcpServer()
+  await server.connect(new StdioServerTransport())
+}

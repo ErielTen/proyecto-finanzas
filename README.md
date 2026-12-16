@@ -51,7 +51,7 @@ Requieren issue, migración y pruebas propias.
 - **API REST** en `server/api` con validación **Zod**
 - **SQLite** con **Drizzle ORM** y **better-sqlite3**
 - **JWT HS256** en cookie `HttpOnly` (`jose`) y **bcrypt** para contraseñas
-- **MCP local** de solo lectura para el asistente de IA (pendiente de implementación ejecutable)
+- **MCP local** de solo lectura para el asistente de IA
 - **Vitest** + `@nuxt/test-utils` para pruebas
 - **ESLint** + `nuxt typecheck` para calidad
 - **GitHub Actions** para CI
@@ -193,6 +193,35 @@ Se documentan por nombre, nunca con valores:
 - `DATABASE_PATH`: ruta del archivo SQLite; por defecto `data/finanzas.db`.
 - `NODE_ENV`: `development` o `production`.
 - `FINANZAS_USER_ID`: UUID del usuario que consume el servidor MCP local.
+
+## Flujo de demostración
+
+1. Ejecuta `npm run db:migrate`.
+2. Inicia `npm run dev` y abre `http://localhost:3000`.
+3. Regístrate con datos ficticios.
+4. Confirma las categorías iniciales `50/30/20`.
+5. Registra un ingreso de `300000` centavos (`USD 3,000.00`).
+6. Registra un gasto de `160000` centavos en la categoría 1.
+7. Abre el dashboard y verifica disponibles `-10000 / 90000 / 60000` centavos.
+8. Cierra el mes con confirmación y consulta el mes siguiente.
+
+## Servidor MCP local
+
+Ejecuta:
+
+```bash
+FINANZAS_USER_ID=<uuid-existente> npm run mcp
+```
+
+El proceso usa transporte `stdio`, abre SQLite con `DATABASE_PATH` y expone una única herramienta:
+
+- `get_month_summary({ month?: "YYYY-MM" })`
+
+La herramienta es de solo lectura, usa el mismo servicio que el dashboard y falla cerrado sin un UUID válido.
+
+## Versión 2
+
+No forma parte del MVP: reapertura, cascada de recálculo, cierres provisionales, cierre automático, arrastre desde mes abierto, `month_events` y rate limit.
 
 ## Decisiones destacadas
 

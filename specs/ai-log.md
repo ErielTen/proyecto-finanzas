@@ -1559,3 +1559,49 @@ Completar el registro final de la implementacion del dashboard y registrar la va
 ### Riesgos y pendientes
 
 - Falta aprobacion final del revisor y merge de PR 21 a develop.
+
+---
+
+## AI-028 - Finalizacion MCP y UI de categorias
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-16 |
+| Issue | #2, #10 |
+| Agente | codigo / revisor |
+| Rama | feat/2-mcp-readonly |
+| Commits | pendiente |
+| Estado | Implementacion pendiente de pruebas, revision y merge |
+
+### Tarea
+
+Completar el servidor MCP MVP de solo lectura, la cobertura UI de categorias y la documentacion de demostracion sin implementar funcionalidades de Version 2.
+
+### Archivos
+
+- mcp/index.ts
+- mcp/server.ts
+- tests/mcp/server.test.ts
+- tests/ui/categories.test.ts
+- package.json
+- README.md
+- CHANGELOG.md
+- specs/ai-log.md
+
+### Decisiones
+
+- MCP local por stdio con una sola herramienta get_month_summary.
+- FINANZAS_USER_ID obligatorio y UUID valido; SQLite se abre readonly para la conexion MCP.
+- El resumen MCP reutiliza getDashboard y no expone escritura, SQL libre ni archivos.
+- AC-UI-01 se cubre con Vitest/Vue Test Utils y bloquea sumas distintas de 10000 bp.
+- No se implementa ninguna capacidad de Version 2.
+
+### Pruebas
+
+- MCP: 5 pruebas aprobadas entre servidor y SQLite readonly.
+- UI categorias: 1 prueba aprobada.
+- lint y typecheck aprobados antes del commit.
+
+### Riesgos y pendientes
+
+- Completar suite completa, build, revision, PR y merge a develop antes de cerrar los issues #2 y #10.
