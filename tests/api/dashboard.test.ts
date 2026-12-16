@@ -130,7 +130,16 @@ describe('API dashboard', async () => {
 
     const february = await request('/api/dashboard?month=2020-02', { cookie: user.cookie })
     expect(february.status).toBe(200)
-    expect((february.body as { status: string }).status).toBe('closed')
+    const februaryBody = february.body as {
+      status: string
+      categories: { carryInCents: number; assignedCents: number; spentCents: number; availableCents: number; debtCents: number }[]
+    }
+    expect(februaryBody.status).toBe('closed')
+    expect(februaryBody.categories.map((item) => item.carryInCents)).toEqual([0, 0, 0])
+    expect(februaryBody.categories.map((item) => item.assignedCents)).toEqual([150_000, 90_000, 60_000])
+    expect(februaryBody.categories.map((item) => item.spentCents)).toEqual([160_000, 80_000, 50_000])
+    expect(februaryBody.categories.map((item) => item.availableCents)).toEqual([-10_000, 10_000, 10_000])
+    expect(februaryBody.categories.map((item) => item.debtCents)).toEqual([10_000, 0, 0])
 
     await request('/api/incomes', {
       method: 'POST', cookie: user.cookie,
@@ -160,6 +169,28 @@ describe('API dashboard', async () => {
     const response = await request('/api/dashboard?month=2020-05', { cookie: user.cookie })
     expect(response.status).toBe(409)
     expect((response.body as { error: { code: string } }).error.code).toBe('MONTH_STATE_CONFLICT')
+  })
+
+  it('AC-AUTH-03 aísla el dashboard de movimientos y cierres ajenos', async () => {
+    const first = await register('isolation-a')
+    const second = await register('isolation-b')
+
+    await request('/api/incomes', {
+      method: 'POST', cookie: first.cookie,
+      body: { amountCents: 400_000, occurredOn: '2020-06-01' },
+    })
+    await request('/api/incomes', {
+      method: 'POST', cookie: second.cookie,
+      body: { amountCents: 100_000, occurredOn: '2020-06-01' },
+    })
+
+    const firstDashboard = await request('/api/dashboard?month=2020-06', { cookie: first.cookie })
+    const secondDashboard = await request('/api/dashboard?month=2020-06', { cookie: second.cookie })
+
+    expect(firstDashboard.status).toBe(200)
+    expect(secondDashboard.status).toBe(200)
+    expect((firstDashboard.body as { totals: { assignedCents: number } }).totals.assignedCents).toBe(400_000)
+    expect((secondDashboard.body as { totals: { assignedCents: number } }).totals.assignedCents).toBe(100_000)
   })
 
   it('rechaza mes futuro y mes malformado', async () => {

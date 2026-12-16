@@ -110,6 +110,14 @@ onMounted(() => loadDashboard())
         </article>
       </div>
 
+      <p
+        v-if="dashboard.totals.debtCents > 0"
+        class="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+        role="status"
+      >
+        La deuda se descuenta del disponible del mes siguiente, por categoría.
+      </p>
+
       <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
         <table class="w-full text-left text-sm">
           <thead class="border-b border-slate-200 bg-slate-50 text-slate-600">
