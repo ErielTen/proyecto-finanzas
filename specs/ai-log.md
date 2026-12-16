@@ -760,3 +760,55 @@ archivo solo en el entorno local.
   evaluar el árbol final, no los commits intermedios.
 - Si se necesita compartir una configuración de opencode, deberá crearse un
   archivo de ejemplo sin datos locales.
+
+---
+
+## AI-013 - Correcciones de revisión de categorías
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-16 |
+| Issue | #6 |
+| Agente | `codigo` (orquestador principal) |
+| Rama | `feat/6-categorias` |
+| Commits | `70e4873` y esta entrada |
+| Estado | Terminado, pendiente de re-revisión |
+
+### Tarea
+
+Atender los hallazgos de la revisión del PR #14: el bloqueante `B-01` al
+intercambiar nombres de categorías y la decisión de contrato `I-01` para UUID
+mal formado en el cuerpo.
+
+### Archivos
+
+- `server/services/categories.ts`
+- `server/schemas/categories.ts`
+- `tests/api/categories.test.ts`
+
+### Decisiones
+
+- `B-01`: la actualización dentro de la transacción escribe primero nombres
+  temporales únicos de 38 caracteres y luego los nombres finales, para no chocar
+  con `categories_user_name_unique` al transferir o rotar nombres.
+- `I-01`: un UUID mal formado enviado como `id` en el cuerpo responde `400
+  BAD_REQUEST`, alineado con `BR-VAL-03` y la tabla general de errores de
+  `specs/api.md`; un valor ausente o de otro tipo sigue siendo `422
+  VALIDATION_ERROR` de Zod.
+- La propiedad de los IDs se valida antes de la suma y de los nombres duplicados:
+  un ID ajeno responde `404 NOT_FOUND` aunque el payload tenga otros errores
+  (`AC-AUTH-03`).
+- Se añadieron pruebas de intercambio y rotación de los tres nombres, UUID mal
+  formado, JSON malformado y contenido que no es JSON.
+
+### Pruebas
+
+- `npm run lint`: sin errores.
+- `npm run typecheck`: sin errores.
+- `npm run test`: 8 archivos, 46 pruebas aprobadas.
+
+### Riesgos y pendientes
+
+- Falta re-revisión del PR #14 y confirmar el CI del nuevo head.
+- Las pruebas de UI y la verificación manual de `AC-UI-01` siguen como
+  sugerencia de la revisión; no bloquean este corte.
