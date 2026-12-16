@@ -989,3 +989,82 @@ merge a `develop`.
   afectar el resultado.
 - Siguiente tarea funcional: issue #7 (gastos), luego #8 (cierre), #9
   (dashboard), #2 (MCP) y #10 (documentación/demo).
+
+---
+
+## AI-017 - Gastos por categoría
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-16 |
+| Issue | #7 |
+| Agente | `codigo` (orquestador principal) |
+| Rama | `feat/7-gastos` |
+| Commits | `31ce4aa` y esta entrada |
+| Estado | Terminado, pendiente de PR y revisión |
+
+### Tarea
+
+Implementar `GET/POST /api/expenses`, `GET/PATCH/DELETE /api/expenses/:id` y la
+pantalla `/expenses` con gasto en una sola categoría, sobregiro permitido y
+protección de meses cerrados.
+
+### Archivos
+
+- `server/schemas/fields.ts`, `server/schemas/expenses.ts`,
+  `server/schemas/incomes.ts`, `server/services/expenses.ts`
+- `server/api/expenses/index.get.ts`, `index.post.ts`, `[id].get.ts`,
+  `[id].patch.ts`, `[id].delete.ts`
+- `app/pages/expenses.vue`, `app/layouts/default.vue`
+- `tests/api/expenses.test.ts`
+
+### Decisiones
+
+- Se extraen a `server/schemas/fields.ts` los esquemas compartidos de UUID,
+  fecha, monto y descripción opcional; `incomes` los reutiliza sin cambio de
+  comportamiento.
+- `GET /api/expenses` usa el mes actual de `America/Panama` si `month` falta y
+  ordena por fecha descendente y luego creación descendente. Un mes mal formado
+  responde `400 BAD_REQUEST`.
+- `POST` valida categoría propia (`404 NOT_FOUND` si no existe o es ajena), UUID
+  de categoría mal formado (`400 BAD_REQUEST`, consistente con la decisión I-01
+  de categorías), monto `1..9_999_999_999`, fecha real no futura
+  (`422 FUTURE_DATE`), descripción opcional de 1 a 160 tras recortar y mes
+  abierto (`409 MONTH_CLOSED`). No se valida contra el disponible: el sobregiro
+  está permitido y el gasto no se reparte ni crea asignaciones.
+- `PATCH` verifica propiedad del gasto y del mes actual abierto, rechaza fecha
+  futura y mes destino cerrado, valida categoría propia si cambia y actualiza
+  solo los campos enviados; cambiar de categoría o monto modifica únicamente el
+  registro, de modo que el dashboard del issue #9 calculará ambos disponibles.
+  `description: null` limpia la descripción.
+- `DELETE` elimina solo en mes abierto y responde `204`; recursos ajenos
+  responden `404` y un UUID mal formado en `:id` responde `400 BAD_REQUEST`.
+- La pantalla `/expenses` carga las categorías del usuario, permite filtrar por
+  mes, registrar, editar, cambiar categoría/eliminar gastos y muestra el total
+  del mes; convierte dólares a centavos con enteros.
+
+### Pruebas
+
+- `npm run lint`: sin errores.
+- `npm run typecheck`: sin errores.
+- `npm run test`: 10 archivos, 66 pruebas aprobadas.
+- `npm run build`: compilación de producción correcta.
+- Cobertura: AC-GAS-01 a AC-GAS-05, AC-MES-02, AC-VAL-01, AC-VAL-02, AC-VAL-03,
+  AC-AUTH-03, categoría ajena o desconocida `404`, UUID de categoría mal formado
+  `400`, JSON malformado `400`, `415`, fecha por defecto en `America/Panama`,
+  filtro por mes, mes inválido, edición de monto/categoría/fecha/descripción,
+  movimiento entre meses abiertos, bloqueo de meses cerrados y suma de varios
+  gastos por categoría.
+- El PR supera ~400 líneas por ser el corte vertical completo de gastos (API,
+  validación, UI y pruebas); se justifica en el PR.
+
+### Riesgos y pendientes
+
+- El disponible negativo, la deuda y el gastado por categoría en el dashboard
+  (`AC-GAS-02`, `AC-GAS-03`, `AC-GAS-04`) se verificarán en el issue #9 cuando
+  exista `GET /api/dashboard`; aquí se comprueban persistencia, aceptación del
+  sobregiro, aislamiento por categoría en los registros y cambio de categoría.
+- La advertencia de deprecación de Node 20 en las actions de CI sigue sin
+  afectar el resultado.
+- Siguiente tarea funcional: issue #8 (cierre), luego #9 (dashboard), #2 (MCP)
+  y #10 (documentación/demo).
