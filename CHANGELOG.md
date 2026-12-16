@@ -42,6 +42,9 @@ versionado semántico cuando existan releases.
 - Categorías y porcentajes editables: consulta y actualización atómica de las
   tres categorías propias, validación de suma exacta de 100%, pantalla de
   configuración con indicador de suma y pruebas de no recálculo.
+- Ingresos del MVP: alta, consulta, edición y eliminación en meses abiertos con
+  reparto automático por mayor residuo, asignaciones guardadas con sus
+  porcentajes, validación de fechas y pantalla `/incomes`.
 
 ### Changed
 

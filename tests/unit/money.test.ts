@@ -14,6 +14,8 @@ describe('reparto de ingresos', () => {
   })
 
   it('asigna el residuo al mayor residuo fraccionario', () => {
+    expect(allocateIncome(10_001, [5000, 3000, 2000])).toEqual([5001, 3000, 2000])
+    expect(allocateIncome(10_001, [3333, 3333, 3334])).toEqual([3333, 3333, 3335])
     expect(allocateIncome(100, [3333, 3333, 3334])).toEqual([33, 33, 34])
   })
 

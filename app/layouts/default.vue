@@ -3,6 +3,7 @@ const auth = useAuth()
 
 const links = [
   { to: '/', label: 'Dashboard' },
+  { to: '/incomes', label: 'Ingresos' },
   { to: '/categories', label: 'Categorías' },
 ]
 
