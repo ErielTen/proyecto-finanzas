@@ -39,6 +39,9 @@ versionado semántico cuando existan releases.
 - Autenticación del MVP: registro, login, logout y sesión con cookie `HttpOnly`,
   hash bcrypt, secreto JWT obligatorio de al menos 32 bytes, categorías
   iniciales 50/30/20, pantallas de acceso y pruebas de API.
+- Categorías y porcentajes editables: consulta y actualización atómica de las
+  tres categorías propias, validación de suma exacta de 100%, pantalla de
+  configuración con indicador de suma y pruebas de no recálculo.
 
 ### Changed
 

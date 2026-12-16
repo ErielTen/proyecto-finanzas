@@ -605,3 +605,210 @@ merge a `develop`.
 - Siguiente tarea funcional: issue #6 (categorías y porcentajes), luego #5
   (ingresos), #7 (gastos), #8 (cierre), #9 (dashboard), #2 (MCP) y #10
   (documentación/demo).
+
+---
+
+## AI-010 - Categorías y porcentajes editables
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-15 |
+| Issue | #6 |
+| Agente | `codigo` (orquestador principal) |
+| Rama | `feat/6-categorias` |
+| Commits | `e17534c` y esta entrada |
+| Estado | Terminado, pendiente de PR y revisión |
+
+### Tarea
+
+Implementar `GET /api/categories` y `PUT /api/categories` con validación de
+exactamente tres categorías propias, nombres únicos de 1 a 40 caracteres,
+porcentajes entre 0 y 10000 bp, suma exacta de 10000 bp, actualización atómica y
+pantalla de configuración con indicador de suma.
+
+### Archivos
+
+- `server/schemas/categories.ts`, `server/services/categories.ts`
+- `server/api/categories.get.ts`, `server/api/categories.put.ts`
+- `app/pages/categories.vue`, `app/layouts/default.vue`
+- `tests/api/categories.test.ts`
+
+### Decisiones
+
+- El esquema Zod valida estructura, UUID de IDs, 3 elementos, IDs no repetidos,
+  nombres recortados de 1 a 40 y rango de puntos base; los errores de forma son
+  `422 VALIDATION_ERROR`.
+- La suma distinta de 10000 bp responde `422 PERCENTAGES_SUM_INVALID`; nombres
+  duplicados sin distinguir mayúsculas responden `409
+  CATEGORY_NAME_ALREADY_EXISTS`; un ID ajeno responde `404 NOT_FOUND`.
+- La actualización se ejecuta en `withImmediateTransaction` y no toca ingresos,
+  asignaciones ni saldos de cierres.
+- La UI convierte porcentajes con enteros (sin flotantes), bloquea el guardado
+  si la suma no es exactamente 100.00% o los nombres no son válidos y muestra
+  el total en tiempo real.
+- El issue #6 se actualizó para dejar explícito que la creación de ingresos
+  nuevos con los porcentajes vigentes se verifica en #5; aquí se verifica la
+  inmutabilidad de datos existentes y el reparto de dominio con los porcentajes
+  nuevos.
+
+### Pruebas
+
+- `npm run lint`: sin errores.
+- `npm run typecheck`: sin errores.
+- `npm run test`: 8 archivos, 43 pruebas aprobadas.
+- `npm run build`: compilación de producción correcta.
+- Cobertura: GET ordenado, 401 sin sesión, 2/4 categorías, IDs repetidos, suma
+  9999/10001, negativos, valor >10000, nombres duplicados con mayúsculas y
+  espacios, ID ajeno sin escritura, actualización válida con nombres recortados,
+  asignaciones y saldos cerrados intactos, y `allocateIncome` con los nuevos
+  porcentajes.
+- El PR supera ~400 líneas porque incluye backend, UI y pruebas del mismo corte
+  vertical; se justifica en el PR.
+
+### Riesgos y pendientes
+
+- La creación de ingresos nuevos y su reparto por API quedan en #5; ya se probó
+  el dominio `allocateIncome` con los porcentajes nuevos.
+- Falta abrir el PR, esperar CI y revisión del subagente `revisor`.
+
+---
+
+## AI-011 - Configuración de permisos de opencode
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-15 |
+| Issue | Sin issue: solicitud directa del usuario |
+| Agente | `codigo` (orquestador principal) |
+| Rama | `feat/6-categorias` |
+| Commits | `e565a90` y esta entrada |
+| Estado | Terminado |
+
+### Tarea
+
+Crear `opencode.jsonc` en la raíz con la política de permisos de shell solicitada
+por el usuario y publicarla en un commit.
+
+### Archivos
+
+- `opencode.jsonc`
+- `specs/ai-log.md` (esta entrada)
+
+### Decisiones
+
+- Se permite cualquier comando de shell.
+- Se deniegan explícitamente `git push --force *` y `git push -f *`.
+- El archivo se agrega tal como lo pidió el usuario, sin otros cambios de
+  configuración.
+- El commit viaja en la rama `feat/6-categorias` porque el usuario lo solicitó
+  antes de continuar esa tarea; se documenta en el PR #14 para que la revisión
+  no lo trate como un cambio funcional oculto.
+
+### Pruebas
+
+- No aplica: cambio de configuración sin código ejecutable.
+- Se verificó que el archivo JSONC se creó en la raíz y que el commit se publicó
+  en `origin/feat/6-categorias`.
+
+### Riesgos y pendientes
+
+- El commit de configuración queda incluido en el PR #14 aunque no pertenece al
+  alcance funcional de categorías; se justifica por la solicitud directa del
+  usuario.
+- La política de permisos debe revisarse si cambia el flujo de Git del proyecto.
+
+---
+
+## AI-012 - opencode.jsonc pasa a configuración local ignorada
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-16 |
+| Issue | Sin issue: solicitud directa del usuario |
+| Agente | `codigo` (orquestador principal) |
+| Rama | `feat/6-categorias` |
+| Commits | `3bac53b` y esta entrada |
+| Estado | Terminado |
+
+### Tarea
+
+Dejar de rastrear `opencode.jsonc` y agregarlo a `.gitignore`, conservando el
+archivo solo en el entorno local.
+
+### Archivos
+
+- `.gitignore`
+- `opencode.jsonc` (eliminado del índice, conservado localmente)
+- `specs/ai-log.md` (esta entrada)
+
+### Decisiones
+
+- Se ejecutó `git rm --cached opencode.jsonc`; el archivo local no se borra.
+- `.gitignore` incluye `opencode.jsonc` para que no vuelva a rastrearse.
+- Se conserva el commit anterior en la historia; el árbol final del PR ya no
+  incluye el archivo.
+
+### Pruebas
+
+- `git check-ignore -v opencode.jsonc` confirma la regla de `.gitignore`.
+- `Test-Path opencode.jsonc` confirma que el archivo local sigue existiendo.
+- No aplica ejecutar lint, typecheck o pruebas por ser un cambio de ignore.
+
+### Riesgos y pendientes
+
+- El archivo aparece como alta y baja dentro del PR #14; la revisión debe
+  evaluar el árbol final, no los commits intermedios.
+- Si se necesita compartir una configuración de opencode, deberá crearse un
+  archivo de ejemplo sin datos locales.
+
+---
+
+## AI-013 - Correcciones de revisión de categorías
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-16 |
+| Issue | #6 |
+| Agente | `codigo` (orquestador principal) |
+| Rama | `feat/6-categorias` |
+| Commits | `70e4873` y esta entrada |
+| Estado | Terminado, pendiente de re-revisión |
+
+### Tarea
+
+Atender los hallazgos de la revisión del PR #14: el bloqueante `B-01` al
+intercambiar nombres de categorías y la decisión de contrato `I-01` para UUID
+mal formado en el cuerpo.
+
+### Archivos
+
+- `server/services/categories.ts`
+- `server/schemas/categories.ts`
+- `tests/api/categories.test.ts`
+
+### Decisiones
+
+- `B-01`: la actualización dentro de la transacción escribe primero nombres
+  temporales únicos de 38 caracteres y luego los nombres finales, para no chocar
+  con `categories_user_name_unique` al transferir o rotar nombres.
+- `I-01`: un UUID mal formado enviado como `id` en el cuerpo responde `400
+  BAD_REQUEST`, alineado con `BR-VAL-03` y la tabla general de errores de
+  `specs/api.md`; un valor ausente o de otro tipo sigue siendo `422
+  VALIDATION_ERROR` de Zod.
+- La propiedad de los IDs se valida antes de la suma y de los nombres duplicados:
+  un ID ajeno responde `404 NOT_FOUND` aunque el payload tenga otros errores
+  (`AC-AUTH-03`).
+- Se añadieron pruebas de intercambio y rotación de los tres nombres, UUID mal
+  formado, JSON malformado y contenido que no es JSON.
+
+### Pruebas
+
+- `npm run lint`: sin errores.
+- `npm run typecheck`: sin errores.
+- `npm run test`: 8 archivos, 46 pruebas aprobadas.
+
+### Riesgos y pendientes
+
+- Falta re-revisión del PR #14 y confirmar el CI del nuevo head.
+- Las pruebas de UI y la verificación manual de `AC-UI-01` siguen como
+  sugerencia de la revisión; no bloquean este corte.
