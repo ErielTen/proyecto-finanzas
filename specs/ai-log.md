@@ -1517,3 +1517,45 @@ Completar el dashboard mensual y actualizar el README con ejecución local, migr
 - Falta revisión especializada, CI completa y merge de PR 21 a develop.
 - Corrección posterior registrada por commit 3482e8a: aviso de deuda en UI, importes guardados del cierre e aislamiento multiusuario.
 - Validación posterior registrada por commit fc6a278: el query month usa Zod y rechaza formatos/valores duplicados.
+
+---
+
+## AI-027 - Evidencia final y validacion Zod del dashboard
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-16 |
+| Issue | #9 |
+| Agente | codigo / revisor |
+| Rama | feat/9-dashboard |
+| Commits | b1d2032, a777a49, 6823dd1, 3482e8a, 565b17a, fc6a278, 0f41919 |
+| Estado | Terminado; aprobacion y merge pendientes |
+
+### Tarea
+
+Completar el registro final de la implementacion del dashboard y registrar la validacion Zod del query month solicitada durante la revision.
+
+### Archivos
+
+- server/schemas/months.ts
+- server/api/dashboard.get.ts
+- tests/api/dashboard.test.ts
+- specs/ai-log.md
+
+### Decisiones
+
+- AI-026 se conserva sin reescribir; esta entrada append-only registra el head final y la correccion posterior.
+- monthQuerySchema valida el query month como YYYY-MM y rechaza valores duplicados; el endpoint conserva 400 BAD_REQUEST para formato invalido.
+- El commit 3482e8a conserva el aviso de deuda en UI y las regresiones de cierre e aislamiento.
+
+### Pruebas
+
+- npm run lint: aprobado.
+- npm run typecheck: aprobado.
+- npm run test: 99 pruebas Node en 13 archivos y 6 pruebas UI en 2 archivos, aprobadas.
+- npm run build: aprobado.
+- GitHub CI run 49923691131: preflight, lint, typecheck y pruebas aprobados.
+
+### Riesgos y pendientes
+
+- Falta aprobacion final del revisor y merge de PR 21 a develop.
