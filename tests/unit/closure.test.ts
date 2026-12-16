@@ -1,5 +1,21 @@
 import { describe, expect, it } from 'vitest'
+import { closeMonthBodySchema, monthLimitSchema } from '../../server/schemas/months'
 import { calculateCategoryClose, sumCloseTotals } from '../../shared/domain/money'
+
+describe('esquemas de cierre mensual', () => {
+  it('exige confirmación literal true', () => {
+    expect(closeMonthBodySchema.safeParse({ confirm: true }).success).toBe(true)
+    expect(closeMonthBodySchema.safeParse({ confirm: false }).success).toBe(false)
+    expect(closeMonthBodySchema.safeParse({}).success).toBe(false)
+  })
+
+  it('limita la consulta entre uno y veinticuatro meses', () => {
+    expect(monthLimitSchema.safeParse(1).success).toBe(true)
+    expect(monthLimitSchema.safeParse(24).success).toBe(true)
+    expect(monthLimitSchema.safeParse(0).success).toBe(false)
+    expect(monthLimitSchema.safeParse(25).success).toBe(false)
+  })
+})
 
 describe('dominio de cierre mensual', () => {
   it('calcula closing, deuda y sobrante por categoría', () => {
