@@ -866,3 +866,74 @@ merge a `develop`.
   afectar el resultado.
 - Siguiente tarea funcional: issue #5 (ingresos), luego #7 (gastos), #8 (cierre),
   #9 (dashboard), #2 (MCP) y #10 (documentación/demo).
+
+---
+
+## AI-015 - Ingresos y reparto automático
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-16 |
+| Issue | #5 |
+| Agente | `codigo` (orquestador principal) |
+| Rama | `feat/5-ingresos` |
+| Commits | `9709910` y esta entrada |
+| Estado | Terminado, pendiente de PR y revisión |
+
+### Tarea
+
+Implementar `GET/POST /api/incomes`, `GET/PATCH/DELETE /api/incomes/:id` y la
+pantalla `/incomes` con reparto automático por mayor residuo, asignaciones
+guardadas y protección de meses cerrados.
+
+### Archivos
+
+- `server/schemas/incomes.ts`, `server/services/incomes.ts`,
+  `server/services/months.ts`, `server/utils/http.ts`
+- `server/api/incomes/index.get.ts`, `index.post.ts`, `[id].get.ts`,
+  `[id].patch.ts`, `[id].delete.ts`
+- `app/pages/incomes.vue`, `app/layouts/default.vue`
+- `tests/api/incomes.test.ts`, `tests/unit/money.test.ts`
+
+### Decisiones
+
+- `GET /api/incomes` usa el mes actual de `America/Panama` si `month` falta; un
+  mes mal formado responde `400 BAD_REQUEST`. La lista se ordena por fecha
+  descendente y luego por creación descendente.
+- El alta valida monto entero `1..9_999_999_999`, fecha real `YYYY-MM-DD` y no
+  futura (`422 FUTURE_DATE`), descripción opcional de 1 a 160 caracteres tras
+  recortar y mes abierto (`409 MONTH_CLOSED`). `occurredOn` omitido usa hoy en
+  `America/Panama`; el reparto usa los porcentajes vigentes y `allocateIncome`.
+- Ingreso y tres asignaciones se insertan en una transacción inmediata; los
+  porcentajes usados se guardan en `income_allocations`.
+- `PATCH` rechaza un ingreso de mes cerrado, una fecha futura y mover a un mes
+  cerrado. Cambiar el monto recalcula con los porcentajes guardados del ingreso
+  (no con los actuales); cambiar de fecha a otro mes abierto conserva las
+  asignaciones y sus porcentajes.
+- `DELETE` elimina el ingreso y sus asignaciones solo en mes abierto; los
+  recursos ajenos responden `404` y un UUID mal formado en `:id` responde `400
+  BAD_REQUEST`.
+- La pantalla `/incomes` permite filtrar por mes, registrar, editar y eliminar
+  ingresos, muestra el desglose por categoría y convierte dólares a centavos con
+  enteros.
+
+### Pruebas
+
+- `npm run lint`: sin errores.
+- `npm run typecheck`: sin errores.
+- `npm run test`: 9 archivos, 57 pruebas aprobadas.
+- `npm run build`: compilación de producción correcta.
+- Cobertura: AC-INC-01 a AC-INC-07, AC-MES-02, AC-VAL-01, AC-VAL-03, AC-AUTH-03,
+  fecha por defecto, filtro por mes, JSON malformado, `415`, descripción,
+  porcentajes guardados al editar, movimiento entre meses abiertos y bloqueo de
+  meses cerrados.
+- El PR supera ~400 líneas por ser el corte vertical completo de ingresos
+  (backend, UI, dominio y pruebas); se justifica en el PR.
+
+### Riesgos y pendientes
+
+- El reflejo del monto editado en el dashboard (`AC-INC-05`) se verificará cuando
+  exista `GET /api/dashboard` en el issue #9; aquí se comprueban las asignaciones
+  guardadas y los totales.
+- La creación de gastos reutilizará la protección de mes cerrado de
+  `server/services/months.ts` en el issue #7.
