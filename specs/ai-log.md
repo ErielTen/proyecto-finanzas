@@ -716,3 +716,47 @@ por el usuario y publicarla en un commit.
   alcance funcional de categorías; se justifica por la solicitud directa del
   usuario.
 - La política de permisos debe revisarse si cambia el flujo de Git del proyecto.
+
+---
+
+## AI-012 - opencode.jsonc pasa a configuración local ignorada
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-16 |
+| Issue | Sin issue: solicitud directa del usuario |
+| Agente | `codigo` (orquestador principal) |
+| Rama | `feat/6-categorias` |
+| Commits | `3bac53b` y esta entrada |
+| Estado | Terminado |
+
+### Tarea
+
+Dejar de rastrear `opencode.jsonc` y agregarlo a `.gitignore`, conservando el
+archivo solo en el entorno local.
+
+### Archivos
+
+- `.gitignore`
+- `opencode.jsonc` (eliminado del índice, conservado localmente)
+- `specs/ai-log.md` (esta entrada)
+
+### Decisiones
+
+- Se ejecutó `git rm --cached opencode.jsonc`; el archivo local no se borra.
+- `.gitignore` incluye `opencode.jsonc` para que no vuelva a rastrearse.
+- Se conserva el commit anterior en la historia; el árbol final del PR ya no
+  incluye el archivo.
+
+### Pruebas
+
+- `git check-ignore -v opencode.jsonc` confirma la regla de `.gitignore`.
+- `Test-Path opencode.jsonc` confirma que el archivo local sigue existiendo.
+- No aplica ejecutar lint, typecheck o pruebas por ser un cambio de ignore.
+
+### Riesgos y pendientes
+
+- El archivo aparece como alta y baja dentro del PR #14; la revisión debe
+  evaluar el árbol final, no los commits intermedios.
+- Si se necesita compartir una configuración de opencode, deberá crearse un
+  archivo de ejemplo sin datos locales.
