@@ -2,35 +2,36 @@
 
 - Issue: #8
 - Rama: `feat/8-cierre`
-- Estado: implementado y verificado.
+- Estado: corrección del hallazgo bloqueante implementada y verificada.
 
 ## Cambios
 
-- `server/api/months/index.get.ts`: GET autenticado; limita `limit` a 1..24 y usa 12 por defecto.
-- `server/api/months/[month].get.ts`: GET autenticado; valida `YYYY-MM`, delega futuro y detalle al servicio, y oculta con 404 un mes que solo tenga actividad/cierre de otro usuario.
-- `server/api/months/[month]/close.post.ts`: POST autenticado; valida mes y JSON, exige `confirm: true` con `422 CONFIRMATION_REQUIRED` y delega el cierre al servicio existente.
-- `tests/api/months.test.ts`: conserva pruebas de dominio y añade pruebas HTTP para autenticación, lista/límite, detalle, mes mal formado/futuro, 404 por mes ajeno, JSON/confirmación y doble cierre concurrente.
+- `server/api/months/[month].get.ts`: conserva autenticación y validación del mes, y devuelve el detalle de `getMonth(user.id, month)` sin consultar existencia de movimientos o cierres ajenos.
+- `tests/api/months.test.ts`: verifica que un mes sin datos propios responde `200 open` aunque otro usuario tenga cierre, ingreso o gasto en ese período; compara el resultado con un mes vacío para el usuario autenticado.
+- `CHANGELOG.md`: documenta que el detalle mensual no revela actividad de otros usuarios.
+- `specs/ai-log.md`: registra la corrección como tarea de seguimiento de revisión.
 
-El servicio `server/services/months.ts` y su contrato no fueron modificados.
+No se modificaron `server/services/months.ts` ni otros endpoints. `getMonth` ya filtra sus cierres y datos por `user_id`; el detalle de mes sin cierre propio devuelve `open`.
 
-## Criterios cubiertos en Task 4
+## Hallazgo y decisión
 
-- `AC-CIE-02` (parte HTTP): confirma explícitamente, devuelve `422 CONFIRMATION_REQUIRED` sin confirmación y valida JSON; la regresión de movimiento posterior al cierre no se volvió a probar en esta tarea de rutas.
-- `AC-CIE-03` / contrato de concurrencia: dos solicitudes HTTP concurrentes devuelven 200 y solo persiste un encabezado con tres balances; la lógica idempotente permanece en el servicio sin modificación.
-- `AC-AUTH-03` (meses): sesión requerida, y 404 para el detalle que corresponde únicamente a datos de otro usuario.
-- Validaciones del contrato mensual: `YYYY-MM` inválido → 400, futuro → 422 `FUTURE_MONTH`, y `limit` fuera de 1..24 → 422 `VALIDATION_ERROR`.
+La versión original de la ruta inspeccionaba cierres e ingresos/gastos globales con `user_id != usuario actual`; si encontraba datos, respondía `404`. Aunque no devolvía los movimientos, el contraste con `200` permitía inferir actividad ajena. La corrección elimina esa comprobación: la ruta de mes es una consulta mensual dentro del alcance del usuario, no una referencia explícita a un recurso ajeno. Las rutas que leen recursos explícitos ajenos siguen siendo responsables de devolver `404`.
+
+La instrucción de esta corrección define el comportamiento para meses y prevalece sobre la interpretación previa de `AC-AUTH-03` aplicada a un período mensual.
+
+## Criterios cubiertos
+
+- `AC-AUTH-03` (aislamiento): el detalle del mes solo se calcula para el usuario autenticado y no diferencia entre actividad ajena y ausencia de actividad propia; la regresión cubre cierre, ingreso y gasto ajenos.
+- Validaciones del detalle mensual: autenticación, mes `YYYY-MM` inválido (`400`) y mes futuro (`422 FUTURE_MONTH`), conservadas sin cambio.
 
 ## TDD y verificación
 
-- RED: se añadieron pruebas HTTP y se ejecutaron antes de crear las rutas; las rutas ausentes respondieron con el fallback HTML en vez del contrato API. La ejecución inicial también expuso que el test nuevo necesitaba fijar `NUXT_JWT_SECRET` como los demás tests API; se incorporó el secreto ficticio de test.
-- GREEN focalizado: `npx vitest run tests/api/months.test.ts` — 1 archivo, 13 pruebas aprobadas.
-- `npm run test:api -- tests/api/months.test.ts` — 6 archivos, 56 pruebas aprobadas.
+- RED: `npx vitest run tests/api/months.test.ts` falló como se esperaba porque la ruta devolvía `404` donde el contrato solicitado requiere `200 open` para el mes con actividad ajena.
+- GREEN focalizado: `npx vitest run tests/api/months.test.ts` — 1 archivo, 14 pruebas aprobadas.
 - `npm run lint` — sin errores.
 - `npm run typecheck` — sin errores.
-- `npm run test` — 12 archivos, 84 pruebas aprobadas.
-- `git diff --check` — sin errores.
+- `npm run test` — 12 archivos, 85 pruebas aprobadas.
 
-## Decisión y riesgos
+## Riesgos y pendientes
 
-- Task 3 define que un cierre de otro usuario no debe ser visible (404), pero `getMonth(userId, month)` devuelve `open` cuando el usuario no tiene cierre propio. Para no cambiar el contrato del servicio, la ruta de detalle detecta si ese período existe exclusivamente en datos ajenos y responde 404; solo consulta existencia y no devuelve esos datos. Un período sin datos continúa pudiendo consultarse como abierto.
-- No se agregaron reapertura, cascada, estados provisionales ni lógica adicional de cierre. La exclusión concurrente sigue siendo responsabilidad de `closeMonth` y su transacción inmediata.
+- No se cambia el contrato ni el comportamiento de otros endpoints. La regresión fija que el estado de mes vacío se calcula exclusivamente con los datos propios, conforme a `user_id`.

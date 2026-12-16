@@ -391,8 +391,61 @@ describe('servicio de meses', async () => {
     const foreign = await apiRequest('/api/months/2020-01', {
       headers: { cookie: other.cookie },
     })
-    expect(foreign.status).toBe(404)
-    expect((foreign.body as ErrorBody).error.code).toBe('NOT_FOUND')
+    expect(foreign.status).toBe(200)
+    expect(foreign.body).toMatchObject({
+      month: '2020-01',
+      status: 'open',
+      canClose: true,
+      closure: null,
+    })
+  })
+
+  it('GET /api/months/:month devuelve open sin revelar actividad de otros usuarios', async () => {
+    const closureOwner = await registerApiUser()
+    const movementOwner = await registerApiUser()
+    const user = await registerApiUser()
+
+    const closure = await apiRequest('/api/months/2026-08/close', {
+      method: 'POST',
+      headers: { cookie: closureOwner.cookie },
+      body: { confirm: true },
+    })
+    expect(closure.status).toBe(200)
+
+    const categoryResponse = await apiRequest('/api/categories', {
+      headers: { cookie: movementOwner.cookie },
+    })
+    expect(categoryResponse.status).toBe(200)
+    const categoryId = (categoryResponse.body as { data: { id: string }[] }).data[0]?.id
+    if (!categoryId) throw new Error('Debe existir una categoría del usuario')
+
+    const income = await apiRequest('/api/incomes', {
+      method: 'POST',
+      headers: { cookie: movementOwner.cookie },
+      body: { amountCents: 100, occurredOn: '2026-09-15' },
+    })
+    expect(income.status).toBe(201)
+
+    const expense = await apiRequest('/api/expenses', {
+      method: 'POST',
+      headers: { cookie: movementOwner.cookie },
+      body: { categoryId, amountCents: 50, occurredOn: '2026-09-20' },
+    })
+    expect(expense.status).toBe(201)
+
+    const empty = await apiRequest('/api/months/2026-10', {
+      headers: { cookie: user.cookie },
+    })
+    expect(empty.status).toBe(200)
+
+    for (const month of ['2026-08', '2026-09']) {
+      const response = await apiRequest(`/api/months/${month}`, {
+        headers: { cookie: user.cookie },
+      })
+
+      expect(response.status).toBe(empty.status)
+      expect(response.body).toEqual({ ...(empty.body as object), month })
+    }
   })
 
   it('POST /api/months/:month/close exige JSON y confirmación verdadera', async () => {

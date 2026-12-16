@@ -1240,3 +1240,58 @@ sin modificar el contrato ni el comportamiento de `server/services/months.ts`.
 - No se revalidó aquí el bloqueo de ingresos/gastos después de un cierre; el
   alcance de Task 4 es rutas mensuales y eso queda para pruebas integrales del
   issue #8.
+
+---
+
+## AI-021 — Evitar oráculo de actividad ajena en detalle mensual
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-16 |
+| Issue | #8 |
+| Agente | `codigo` (subagente) |
+| Rama | `feat/8-cierre` |
+| Commits | Este commit (`Refs #8`) |
+| Estado | Terminado; corrección revisada y verificada |
+
+### Tarea
+
+Corregir el hallazgo bloqueante de revisión de Task 4: un mes sin datos propios
+responde `open` aunque otro usuario tenga actividad en ese período, sin filtrar
+la existencia de esa actividad.
+
+### Archivos
+
+- `server/api/months/[month].get.ts`
+- `tests/api/months.test.ts`
+- `.superpowers/sdd/task-4-report.md`
+- `CHANGELOG.md`
+- `specs/ai-log.md` (esta entrada)
+
+### Decisiones
+
+- La ruta de detalle mensual delega a `getMonth(user.id, month)` y no consulta
+  globalmente cierres ni movimientos con `user_id` distinto. El servicio ya filtra
+  los datos propios por usuario y devuelve `open` si no existe cierre propio.
+- La ruta mensual representa una consulta de período, no un recurso ajeno
+  explícito con identidad propia. Las rutas de recursos ajenos explícitos
+  conservan su respuesta 404; no se modificaron otros endpoints ni el servicio.
+- Se añade regresión HTTP para cierre, ingreso y gasto ajenos; los tres casos se
+  comparan con un mes sin actividad para el usuario autenticado.
+
+### Pruebas
+
+- RED: `npx vitest run tests/api/months.test.ts` — 2 fallos esperados con 404 en
+  lugar de `200 open` para actividad ajena.
+- GREEN focalizado: `npx vitest run tests/api/months.test.ts` — 1 archivo, 14
+  pruebas aprobadas.
+- `npm run lint` — sin errores.
+- `npm run typecheck` — sin errores.
+- `npm run test` — 12 archivos, 85 pruebas aprobadas.
+- `git diff --check` — sin errores.
+
+### Riesgos y pendientes
+
+- La instrucción explícita de esta corrección prevalece sobre la interpretación
+  anterior de `AC-AUTH-03` aplicada a un período mensual. No se modificaron las
+  specs generales ni el contrato de endpoints ajenos a esta ruta.

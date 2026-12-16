@@ -62,6 +62,8 @@ versionado semántico cuando existan releases.
 - El rate limit de login y `month_events` pasaron a Versión 2.
 - El flujo Git usa `develop` como integración, PR hacia `develop` y merge commit;
   `main` solo la fusiona el usuario.
+- `GET /api/months/:month` devuelve el estado del usuario autenticado sin revelar
+  si otros usuarios tienen movimientos o cierres en ese mes.
 - El repositorio pasa a ser público; se prohíben secretos y datos personales.
 - La IA se especifica como servidor MCP local `stdio` de solo lectura con la
   herramienta `get_month_summary`.
