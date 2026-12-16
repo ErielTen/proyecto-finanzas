@@ -1480,7 +1480,7 @@ Cerrar la ambigüedad de aislamiento en `GET /api/months/:month` detectada por l
 | Issue | #9 |
 | Agente | codigo |
 | Rama | feat/9-dashboard |
-| Commits | b1d2032, a777a49, 6823dd1, 3482e8a |
+| Commits | b1d2032, a777a49, 6823dd1, 3482e8a, 565b17a, fc6a278 |
 | Estado | Pull request 21 pendiente de revisión y merge |
 
 ### Tarea
@@ -1515,4 +1515,5 @@ Completar el dashboard mensual y actualizar el README con ejecución local, migr
 ### Riesgos y pendientes
 
 - Falta revisión especializada, CI completa y merge de PR 21 a develop.
-- Corrección posterior registrada por commit 3482e8a: aviso de deuda en UI, imports guardados del cierre e aislamiento multiusuario.
+- Corrección posterior registrada por commit 3482e8a: aviso de deuda en UI, importes guardados del cierre e aislamiento multiusuario.
+- Validación posterior registrada por commit fc6a278: el query month usa Zod y rechaza formatos/valores duplicados.
