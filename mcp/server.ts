@@ -21,7 +21,12 @@ export async function getMonthSummary(month: string) {
   const userId = getMcpUserId()
   const monthSchema = z.string().regex(/^\d{4}-\d{2}$/)
   const parsed = monthSchema.safeParse(month)
-  if (!parsed.success) throw new Error('Mes inválido')
+  if (!parsed.success) throw new AppError('INVALID_MONTH', 400, 'Mes inválido')
+
+  const [year, monthNumber] = parsed.data.split('-').map(Number)
+  if (year === undefined || monthNumber === undefined || monthNumber < 1 || monthNumber > 12) {
+    throw new AppError('INVALID_MONTH', 400, 'Mes inválido')
+  }
 
   const databasePath = process.env.DATABASE_PATH ?? './data/finanzas.db'
   const readonly = openReadonlyDatabase(databasePath)
@@ -44,7 +49,7 @@ export function createMcpServer(): McpServer {
     title: 'Resumen mensual',
     description: 'Devuelve el resumen financiero de solo lectura del usuario configurado.',
     inputSchema: {
-      month: z.string().regex(/^\d{4}-\d{2}$/).optional(),
+      month: z.string().optional(),
     },
   }, async ({ month }) => {
     try {

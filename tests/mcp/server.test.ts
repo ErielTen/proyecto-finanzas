@@ -86,6 +86,27 @@ describe('servidor MCP MVP', () => {
     expect(result).toEqual(getDashboard('11111111-1111-4111-8111-111111111111', '2020-01'))
   })
 
+  it('mapea meses inválidos a INVALID_MONTH por la herramienta', async () => {
+    process.env.FINANZAS_USER_ID = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
+    const server = createMcpServer()
+    const client = new Client({ name: 'test-client', version: '1.0.0' })
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+    await server.connect(serverTransport)
+    await client.connect(clientTransport)
+
+    for (const month of ['2020-99', '2020-2']) {
+      const response = await client.callTool({
+        name: 'get_month_summary',
+        arguments: { month },
+      })
+      const text = (response.content as { type: 'text'; text: string }[])[0]?.text ?? '{}'
+      expect(JSON.parse(text)).toMatchObject({ code: 'INVALID_MONTH' })
+    }
+
+    await client.close()
+    await server.close()
+  })
+
   it('preserva FUTURE_MONTH y MONTH_STATE_CONFLICT en la herramienta', async () => {
     const userId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
     insertUserWithIncome(userId, 100_000)

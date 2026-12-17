@@ -1646,3 +1646,41 @@ Completar las correcciones del MCP readonly, cerrar la cobertura de errores AC-I
 - Suite completa previa: 104 pruebas Node y 7 pruebas UI aprobadas.
 - lint y typecheck aprobados.
 - build aprobado.
+
+---
+
+## AI-030 - Normalizacion INVALID_MONTH del MCP
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-16 |
+| Issue | #2, #10 |
+| Agente | codigo / revisor |
+| Rama | feat/2-mcp-readonly |
+| Commits | 2c1b80f, 3873513, 6b1f0f7, 8bccee5, b8fd340 |
+| Estado | Implementacion completa; revision final pendiente |
+
+### Tarea
+
+Añadir la normalizacion INVALID_MONTH al contrato MCP y completar el registro append-only con la evidencia final.
+
+### Archivos
+
+- mcp/server.ts
+- tests/mcp/server.test.ts
+- specs/ai-log.md
+- README.md
+
+### Decisiones
+
+- El input MCP month acepta texto libre y valida formato YYYY-MM dentro del handler para devolver INVALID_MONTH de forma uniforme.
+- Los meses de imposible fecha como 2020-99 y formatos como 2020-2 retornan INVALID_MONTH.
+- FUTURE_MONTH y MONTH_STATE_CONFLICT conservan su codigo AppError.
+- AI-028 y AI-029 no se reescriben.
+
+### Pruebas
+
+- npx vitest run tests/mcp/server.test.ts: 7 pruebas MCP aprobadas.
+- npm run lint y npm run typecheck: aprobados.
+- npm run test: 105 pruebas Node y 7 UI aprobadas.
+- npm run build: aprobado con advertencias informativas.
