@@ -24,7 +24,7 @@ export async function getMonthSummary(month: string) {
   if (!parsed.success) throw new AppError('INVALID_MONTH', 400, 'Mes inválido')
 
   const [year, monthNumber] = parsed.data.split('-').map(Number)
-  if (year === undefined || monthNumber === undefined || monthNumber < 1 || monthNumber > 12) {
+  if (year === undefined || monthNumber === undefined || year < 1 || monthNumber < 1 || monthNumber > 12) {
     throw new AppError('INVALID_MONTH', 400, 'Mes inválido')
   }
 

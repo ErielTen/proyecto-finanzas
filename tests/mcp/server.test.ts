@@ -94,7 +94,7 @@ describe('servidor MCP MVP', () => {
     await server.connect(serverTransport)
     await client.connect(clientTransport)
 
-    for (const month of ['2020-99', '2020-2']) {
+    for (const month of ['2020-99', '2020-2', '0000-01']) {
       const response = await client.callTool({
         name: 'get_month_summary',
         arguments: { month },

@@ -1684,3 +1684,42 @@ Añadir la normalizacion INVALID_MONTH al contrato MCP y completar el registro a
 - npm run lint y npm run typecheck: aprobados.
 - npm run test: 105 pruebas Node y 7 UI aprobadas.
 - npm run build: aprobado con advertencias informativas.
+
+---
+
+## AI-031 - Correccion final de validacion y registro MCP
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-17 |
+| Issue | #2, #10 |
+| Agente | codigo / revisor |
+| Rama | feat/2-mcp-readonly |
+| Commits | 2c1b80f, 3873513, 6b1f0f7, 8bccee5, b8fd340, f2c740f, pendiente correccion 0000-01 |
+| Estado | Implementacion en revision final |
+
+### Tarea
+
+Completar la validacion del ano 0000 en el MCP y registrar append-only la correccion del registro historico sin reescribir AI-028, AI-029 o AI-030.
+
+### Archivos
+
+- mcp/server.ts
+- tests/mcp/server.test.ts
+- specs/ai-log.md
+
+### Decisiones
+
+- La validacion MCP rechaza year menor que 1, month menor que 1 y month mayor que 12 con INVALID_MONTH.
+- Los errores FUTURE_MONTH y MONTH_STATE_CONFLICT se conservan mediante AppError.
+- No se reescriben entradas anteriores. Las correcciones se registran append-only.
+
+### Pruebas
+
+- Test RED verifico que 0000-01 devolvia BAD_REQUEST.
+- Test GREEN verifica 2020-99, 2020-2 y 0000-01 con INVALID_MONTH.
+- MCP: 7 pruebas aprobadas antes de la suite final.
+
+### Riesgos y pendientes
+
+- Revisar la suite completa, CI nueva y actualizar el PR antes de fusionar.
