@@ -55,6 +55,8 @@ versionado semántico cuando existan releases.
 - Dashboard mensual: API y pantalla autenticadas con asignado, gastado,
   disponible, deuda y sobrante por categoría y totales, arrastre del último
   cierre y bloqueo de meses anteriores pendientes.
+- Servidor MCP local de solo lectura con la herramienta `get_month_summary`.
+- Cobertura UI de categorías con suma exacta 100% y bloqueo de porcentajes inválidos.
 
 ### Changed
 

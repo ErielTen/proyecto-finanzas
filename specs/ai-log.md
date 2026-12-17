@@ -1559,3 +1559,211 @@ Completar el registro final de la implementacion del dashboard y registrar la va
 ### Riesgos y pendientes
 
 - Falta aprobacion final del revisor y merge de PR 21 a develop.
+
+---
+
+## AI-028 - Finalizacion MCP y UI de categorias
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-16 |
+| Issue | #2, #10 |
+| Agente | codigo / revisor |
+| Rama | feat/2-mcp-readonly |
+| Commits | pendiente |
+| Estado | Implementacion pendiente de pruebas, revision y merge |
+
+### Tarea
+
+Completar el servidor MCP MVP de solo lectura, la cobertura UI de categorias y la documentacion de demostracion sin implementar funcionalidades de Version 2.
+
+### Archivos
+
+- mcp/index.ts
+- mcp/server.ts
+- tests/mcp/server.test.ts
+- tests/ui/categories.test.ts
+- package.json
+- README.md
+- CHANGELOG.md
+- specs/ai-log.md
+
+### Decisiones
+
+- MCP local por stdio con una sola herramienta get_month_summary.
+- FINANZAS_USER_ID obligatorio y UUID valido; SQLite se abre readonly para la conexion MCP.
+- El resumen MCP reutiliza getDashboard y no expone escritura, SQL libre ni archivos.
+- AC-UI-01 se cubre con Vitest/Vue Test Utils y bloquea sumas distintas de 10000 bp.
+- No se implementa ninguna capacidad de Version 2.
+
+### Pruebas
+
+- MCP: 5 pruebas aprobadas entre servidor y SQLite readonly.
+- UI categorias: 1 prueba aprobada.
+- lint y typecheck aprobados antes del commit.
+
+### Riesgos y pendientes
+
+- Completar suite completa, build, revision, PR y merge a develop antes de cerrar los issues #2 y #10.
+
+---
+
+## AI-029 - Evidencia final MCP y cumplimiento MVP
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-16 |
+| Issue | #2, #10 |
+| Agente | codigo / revisor |
+| Rama | feat/2-mcp-readonly |
+| Commits | 2c1b80f, 3873513, 6b1f0f7, 8bccee5 |
+| Estado | Terminado; revision y merge pendientes |
+
+### Tarea
+
+Completar las correcciones del MCP readonly, cerrar la cobertura de errores AC-IA-03 y documentar el uso local del servidor con PowerShell y Bash.
+
+### Archivos
+
+- mcp/server.ts
+- server/services/dashboard.ts
+- tests/mcp/server.test.ts
+- tests/ui/categories.test.ts
+- README.md
+- specs/ai-log.md
+
+### Decisiones
+
+- El MCP mantiene una conexion better-sqlite3 readonly y pasa su Drizzle DB a getDashboard para todas las consultas.
+- Los errores AppError conservan code y los errores inesperados se sanitizan como INTERNAL_ERROR.
+- La herramienta se prueba por protocolo in-memory para aislamiento, FUTURE_MONTH y MONTH_STATE_CONFLICT.
+- AI-028 se conserva sin reescribir; esta entrada append-only registra el estado final de la correccion.
+
+### Pruebas
+
+- MCP: 7 pruebas aprobadas.
+- UI categorias: 1 prueba aprobada.
+- Suite completa previa: 104 pruebas Node y 7 pruebas UI aprobadas.
+- lint y typecheck aprobados.
+- build aprobado.
+
+---
+
+## AI-030 - Normalizacion INVALID_MONTH del MCP
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-16 |
+| Issue | #2, #10 |
+| Agente | codigo / revisor |
+| Rama | feat/2-mcp-readonly |
+| Commits | 2c1b80f, 3873513, 6b1f0f7, 8bccee5, b8fd340 |
+| Estado | Implementacion completa; revision final pendiente |
+
+### Tarea
+
+Añadir la normalizacion INVALID_MONTH al contrato MCP y completar el registro append-only con la evidencia final.
+
+### Archivos
+
+- mcp/server.ts
+- tests/mcp/server.test.ts
+- specs/ai-log.md
+- README.md
+
+### Decisiones
+
+- El input MCP month acepta texto libre y valida formato YYYY-MM dentro del handler para devolver INVALID_MONTH de forma uniforme.
+- Los meses de imposible fecha como 2020-99 y formatos como 2020-2 retornan INVALID_MONTH.
+- FUTURE_MONTH y MONTH_STATE_CONFLICT conservan su codigo AppError.
+- AI-028 y AI-029 no se reescriben.
+
+### Pruebas
+
+- npx vitest run tests/mcp/server.test.ts: 7 pruebas MCP aprobadas.
+- npm run lint y npm run typecheck: aprobados.
+- npm run test: 105 pruebas Node y 7 UI aprobadas.
+- npm run build: aprobado con advertencias informativas.
+
+---
+
+## AI-031 - Correccion final de validacion y registro MCP
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-17 |
+| Issue | #2, #10 |
+| Agente | codigo / revisor |
+| Rama | feat/2-mcp-readonly |
+| Commits | 2c1b80f, 3873513, 6b1f0f7, 8bccee5, b8fd340, f2c740f, pendiente correccion 0000-01 |
+| Estado | Implementacion en revision final |
+
+### Tarea
+
+Completar la validacion del ano 0000 en el MCP y registrar append-only la correccion del registro historico sin reescribir AI-028, AI-029 o AI-030.
+
+### Archivos
+
+- mcp/server.ts
+- tests/mcp/server.test.ts
+- specs/ai-log.md
+
+### Decisiones
+
+- La validacion MCP rechaza year menor que 1, month menor que 1 y month mayor que 12 con INVALID_MONTH.
+- Los errores FUTURE_MONTH y MONTH_STATE_CONFLICT se conservan mediante AppError.
+- No se reescriben entradas anteriores. Las correcciones se registran append-only.
+
+### Pruebas
+
+- Test RED verifico que 0000-01 devolvia BAD_REQUEST.
+- Test GREEN verifica 2020-99, 2020-2 y 0000-01 con INVALID_MONTH.
+- MCP: 7 pruebas aprobadas antes de la suite final.
+
+### Riesgos y pendientes
+
+- Revisar la suite completa, CI nueva y actualizar el PR antes de fusionar.
+
+---
+
+## AI-032 - Correccion del registro historico y evidencia final
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-17 |
+| Issue | #2, #10 |
+| Agente | codigo / revisor |
+| Rama | feat/2-mcp-readonly |
+| Commits | 2c1b80f, 3873513, 6b1f0f7, 8bccee5, b8fd340, f2c740f, 6023268, commit de esta entrada |
+| Estado | Terminado; pendiente aprobacion final y merge del PR #23 |
+
+### Tarea
+
+Restaurar el contenido original de AI-028 sin reescribir entradas, completar la evidencia de AI-030 mediante una entrada nueva y dejar el registro listo para revision final.
+
+### Archivos
+
+- specs/ai-log.md
+
+### Decisiones
+
+- El commit 6b1f0f7 modifico AI-028 de pendiente a 2c1b80f; esta correccion restaura el texto original de AI-028 y deja constancia del incidente en esta entrada nueva.
+- AI-030 omitio el commit f2c740f, no incluyo riesgos y declaro 105 pruebas Node; los datos correctos son: commits 2c1b80f, 3873513, 6b1f0f7, 8bccee5, b8fd340 y f2c740f, y la suite final fue de 106 pruebas Node y 7 UI.
+- AI-028 a AI-031 no se editan; toda aclaracion queda en esta entrada append-only.
+- El mapeo INVALID_MONTH cubre formato invalido, meses 2020-99 y 2020-2, y ano 0000; FUTURE_MONTH y MONTH_STATE_CONFLICT se preservan.
+
+### Pruebas
+
+- npm run lint: aprobado.
+- npm run typecheck: aprobado.
+- npm run test: 106 pruebas Node en 14 archivos y 7 pruebas UI en 3 archivos, aprobadas.
+- npm run build: aprobado con advertencias informativas de css.devSourcemap y tiempos de callbacks.
+- GitHub CI run 49941186650 sobre 6023268: success con lint, typecheck y pruebas.
+
+### Riesgos y pendientes
+
+- CI no ejecuta build; el build solo se verifico localmente.
+- El historial del PR conserva el commit 6b1f0f7 que edito AI-028; el archivo final restaura la entrada original y lo documenta aqui.
+- AI-030 queda con datos incompletos en el historial; esta entrada contiene la evidencia corregida.
+- No se implementa ninguna funcionalidad de Version 2.
+- Falta aprobacion final del revisor y merge del PR #23 a develop.
