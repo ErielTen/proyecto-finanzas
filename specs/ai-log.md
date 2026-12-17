@@ -1570,7 +1570,7 @@ Completar el registro final de la implementacion del dashboard y registrar la va
 | Issue | #2, #10 |
 | Agente | codigo / revisor |
 | Rama | feat/2-mcp-readonly |
-| Commits | 2c1b80f |
+| Commits | pendiente |
 | Estado | Implementacion pendiente de pruebas, revision y merge |
 
 ### Tarea
@@ -1723,3 +1723,47 @@ Completar la validacion del ano 0000 en el MCP y registrar append-only la correc
 ### Riesgos y pendientes
 
 - Revisar la suite completa, CI nueva y actualizar el PR antes de fusionar.
+
+---
+
+## AI-032 - Correccion del registro historico y evidencia final
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-17 |
+| Issue | #2, #10 |
+| Agente | codigo / revisor |
+| Rama | feat/2-mcp-readonly |
+| Commits | 2c1b80f, 3873513, 6b1f0f7, 8bccee5, b8fd340, f2c740f, 6023268, commit de esta entrada |
+| Estado | Terminado; pendiente aprobacion final y merge del PR #23 |
+
+### Tarea
+
+Restaurar el contenido original de AI-028 sin reescribir entradas, completar la evidencia de AI-030 mediante una entrada nueva y dejar el registro listo para revision final.
+
+### Archivos
+
+- specs/ai-log.md
+
+### Decisiones
+
+- El commit 6b1f0f7 modifico AI-028 de pendiente a 2c1b80f; esta correccion restaura el texto original de AI-028 y deja constancia del incidente en esta entrada nueva.
+- AI-030 omitio el commit f2c740f, no incluyo riesgos y declaro 105 pruebas Node; los datos correctos son: commits 2c1b80f, 3873513, 6b1f0f7, 8bccee5, b8fd340 y f2c740f, y la suite final fue de 106 pruebas Node y 7 UI.
+- AI-028 a AI-031 no se editan; toda aclaracion queda en esta entrada append-only.
+- El mapeo INVALID_MONTH cubre formato invalido, meses 2020-99 y 2020-2, y ano 0000; FUTURE_MONTH y MONTH_STATE_CONFLICT se preservan.
+
+### Pruebas
+
+- npm run lint: aprobado.
+- npm run typecheck: aprobado.
+- npm run test: 106 pruebas Node en 14 archivos y 7 pruebas UI en 3 archivos, aprobadas.
+- npm run build: aprobado con advertencias informativas de css.devSourcemap y tiempos de callbacks.
+- GitHub CI run 49941186650 sobre 6023268: success con lint, typecheck y pruebas.
+
+### Riesgos y pendientes
+
+- CI no ejecuta build; el build solo se verifico localmente.
+- El historial del PR conserva el commit 6b1f0f7 que edito AI-028; el archivo final restaura la entrada original y lo documenta aqui.
+- AI-030 queda con datos incompletos en el historial; esta entrada contiene la evidencia corregida.
+- No se implementa ninguna funcionalidad de Version 2.
+- Falta aprobacion final del revisor y merge del PR #23 a develop.
