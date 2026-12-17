@@ -1767,3 +1767,46 @@ Restaurar el contenido original de AI-028 sin reescribir entradas, completar la 
 - AI-030 queda con datos incompletos en el historial; esta entrada contiene la evidencia corregida.
 - No se implementa ninguna funcionalidad de Version 2.
 - Falta aprobacion final del revisor y merge del PR #23 a develop.
+
+---
+
+## AI-033 - README de ejecucion y demostracion del MVP
+
+| Campo | Valor |
+| --- | --- |
+| Fecha | 2026-12-17 |
+| Issue | #25 |
+| Agente | documentacion |
+| Rama | docs/25-readme-ejecucion-demo |
+| Commits | commit de esta entrada |
+| Estado | Implementacion completa; pendiente revision y merge |
+
+### Tarea
+
+Actualizar el README de develop con el estado real del MVP, la estructura del repositorio, la puesta en marcha, los comandos de calidad y un flujo de demostracion detallado, dado que main aun mostraba la fase 0 hasta fusionar el PR #24.
+
+### Archivos
+
+- README.md
+- CHANGELOG.md
+- specs/ai-log.md
+
+### Decisiones
+
+- El estado del proyecto declara el MVP implementado y ejecutable; no se afirma que falte codigo.
+- La estructura del repositorio refleja app, server, shared, mcp, tests, specs y archivos de configuracion reales.
+- La puesta en marcha incluye variantes PowerShell y Bash para crear .env y generar NUXT_JWT_SECRET.
+- Se documenta que db:migrate y mcp no leen .env y requieren exportar DATABASE_PATH si se personaliza.
+- La demo usa meses 2020-01 y 2020-02 con fechas en formato dd/mm/aaaa (15/01/2020, 20/01/2020 y 01/02/2020), montos y resultados esperados verificables.
+- Se explica como obtener FINANZAS_USER_ID mediante /api/auth/me o consulta readonly a SQLite local.
+
+### Pruebas
+
+- npm run lint: aprobado.
+- npm run typecheck: aprobado.
+- npm run test: 106 pruebas Node en 14 archivos y 7 pruebas UI en 3 archivos, aprobadas.
+
+### Riesgos y pendientes
+
+- Los cambios de README en develop solo llegan a main cuando el usuario fusione el PR #24.
+- No se modifica codigo de aplicacion ni funcionalidades de Version 2.
