@@ -4,9 +4,8 @@ Aplicación web para repartir cada ingreso entre tres categorías, controlar
 gastos por categoría y arrastrar el sobrante o la deuda de cada categoría mes a
 mes sin mezclarla con las demás.
 
-> **Estado:** fase 0, especificación y gobernanza. Todavía no existe código de
-> aplicación, `package.json` ni base de datos. Los comandos de instalación y
-> ejecución estarán disponibles en la fase 1.
+> **Estado:** MVP implementado con autenticación, categorías, ingresos, gastos,
+> cierres manuales, dashboard y servidor MCP local de solo lectura.
 
 ## El problema
 
@@ -141,44 +140,83 @@ Viven en `.opencode/agents/` y requieren reiniciar opencode para cargarse.
 
 ```
 .
-├── .github/
-│   └── workflows/
-│       └── ci.yml
+├── .github/workflows/ci.yml
 ├── .opencode/
 │   ├── agents/
-│   └── skills/
-│       └── analisis-financiero/
-│           └── SKILL.md
-├── specs/
-│   ├── architecture-original.png
-│   ├── architecture.md
-│   ├── business-rules.md
-│   ├── acceptance-criteria.md
-│   ├── api.md
-│   ├── data-model.md
-│   ├── outcome.md
-│   └── ai-log.md
+│   └── skills/analisis-financiero/SKILL.md
+├── app/                  # Pantallas Vue y componentes de interfaz
+├── mcp/                  # Servidor MCP local readonly por stdio
+├── server/
+│   ├── api/              # Endpoints REST de Nitro
+│   ├── database/         # Esquema Drizzle, migraciones y script de migración
+│   ├── schemas/          # Validación Zod
+│   ├── services/         # Lógica de negocio y persistencia
+│   └── utils/            # Autenticación, base de datos, errores y HTTP
+├── shared/domain/        # Reglas de dinero y fechas
+├── specs/                # Especificaciones, criterios y ai-log
+├── tests/                # Pruebas unit, api, mcp y ui
+├── .env.example
 ├── AGENTS.md
+├── CHANGELOG.md
 ├── README.md
-└── CHANGELOG.md
+├── nuxt.config.ts
+└── package.json
 ```
 
-## Puesta en marcha (planificada)
+## Puesta en marcha
 
-Cuando exista el proyecto Nuxt:
+Requisitos: Node.js 22.22.3 o superior y npm.
+
+1. Instala las dependencias:
 
 ```bash
 npm install
-npm run dev        # http://localhost:3000
-npm run test
-npm run lint
-npm run typecheck
 ```
 
-Estos comandos **no están disponibles todavía**. No se inventan scripts: se
-definirán en `package.json` durante la fase 1.
+2. Crea `.env` desde `.env.example` y configura `NUXT_JWT_SECRET` con al menos
+   32 bytes. No commitees `.env` ni pongas el secreto en el README.
 
-## Variables de entorno previstas
+PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
+```
+
+Bash:
+
+```bash
+cp .env.example .env
+node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
+```
+
+Copia la salida a `NUXT_JWT_SECRET=` dentro de `.env`.
+
+3. Aplica las migraciones y arranca el servidor:
+
+```bash
+npm run db:migrate
+npm run dev        # http://localhost:3000
+```
+
+SQLite usa `DATABASE_PATH` o `data/finanzas.db` por defecto. `npm run dev` lee
+`.env`; si cambias `DATABASE_PATH`, exporta la misma variable en tu terminal antes
+de `npm run db:migrate` y `npm run mcp`, porque esos scripts no leen `.env`.
+
+Comandos de calidad:
+
+```bash
+npm run lint
+npm run typecheck
+npm run test        # suite completa: Node y UI
+npm run test:unit
+npm run test:api
+npm run test:mcp
+npm run test:ui
+npm run build
+```
+
+## Variables de entorno
 
 Se documentan por nombre, nunca con valores:
 
@@ -186,6 +224,76 @@ Se documentan por nombre, nunca con valores:
 - `DATABASE_PATH`: ruta del archivo SQLite; por defecto `data/finanzas.db`.
 - `NODE_ENV`: `development` o `production`.
 - `FINANZAS_USER_ID`: UUID del usuario que consume el servidor MCP local.
+
+## Flujo de demostración
+
+Usa datos ficticios y una base local. Las fechas son pasadas para evitar el
+bloqueo de meses futuros.
+
+1. Completa la puesta en marcha (`npm install`, `.env`, `npm run db:migrate`,
+   `npm run dev`) y abre `http://localhost:3000`.
+2. Regístrate en `/register` con un correo ficticio (por ejemplo
+   `demo@example.com`) y una contraseña de al menos 8 caracteres.
+3. Abre **Categorías** (`/categories`) y confirma las tres categorías iniciales
+   con `50.00%`, `30.00%` y `20.00%` (suma `100.00%`). El intento de guardar una
+   suma distinta se bloquea.
+4. En **Ingresos** (`/incomes`), registra un ingreso de `3000.00` USD con fecha
+   `15/01/2020` (formato `dd/mm/aaaa`). El reparto debe ser `1500.00`, `900.00`
+   y `600.00` USD.
+5. En **Gastos** (`/expenses`), registra un gasto de `1600.00` USD en la primera
+   categoría con fecha `20/01/2020`. El sobregiro está permitido.
+6. Abre el **Dashboard** (`/`) en el mes `2020-01`. Debes ver:
+   - Disponible por categoría: `-100.00`, `900.00` y `600.00` USD.
+   - Deuda: `100.00` USD solo en la primera categoría.
+   - Totales: asignado `3000.00`, gastado `1600.00`, disponible `1400.00`,
+     sobrante `1500.00` y deuda `100.00` USD.
+7. En **Meses** (`/months`), selecciona `2020-01` y pulsa **Cerrar mes**;
+   confirma el diálogo. El mes queda cerrado e inmutable.
+8. Vuelve a **Ingresos** y registra otro ingreso de `3000.00` USD con fecha
+   `01/02/2020`. En el **Dashboard** de `2020-02` verifica el arrastre por
+   categoría (`-100.00`, `900.00` y `600.00` USD) y los disponibles
+   (`1400.00`, `1800.00` y `1200.00` USD). La deuda de la primera categoría se
+   descuenta solo de esa categoría.
+
+## Servidor MCP local
+
+El servidor usa solo lectura y necesita el UUID de un usuario existente
+(`FINANZAS_USER_ID`). Con la app en ejecución y la sesión iniciada, puedes
+consultarlo en la consola del navegador:
+
+```js
+await (await fetch('/api/auth/me')).json()
+```
+
+El campo `user.id` es el UUID que debes usar. También puedes consultarlo en
+SQLite local:
+
+```powershell
+node -e "const D=require('better-sqlite3'); const db=new D(process.env.DATABASE_PATH || './data/finanzas.db', {readonly:true}); console.log(db.prepare('select id, email from users').all())"
+```
+
+Ejecuta:
+
+```bash
+FINANZAS_USER_ID=<uuid-existente> npm run mcp
+```
+
+PowerShell:
+
+```powershell
+$env:FINANZAS_USER_ID="<uuid-existente>"
+npm run mcp
+```
+
+El proceso usa transporte `stdio`, abre SQLite con `DATABASE_PATH` y expone una única herramienta:
+
+- `get_month_summary({ month?: "YYYY-MM" })`
+
+La herramienta es de solo lectura, usa el mismo servicio que el dashboard y falla cerrado sin un UUID válido.
+
+## Versión 2
+
+No forma parte del MVP: reapertura, cascada de recálculo, cierres provisionales, cierre automático, arrastre desde mes abierto, `month_events` y rate limit.
 
 ## Decisiones destacadas
 
