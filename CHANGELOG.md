@@ -74,6 +74,9 @@ versionado semántico cuando existan releases.
 - El repositorio pasa a ser público; se prohíben secretos y datos personales.
 - La IA se especifica como servidor MCP local `stdio` de solo lectura con la
   herramienta `get_month_summary`.
+- README actualizado con el estado real del MVP, estructura del repositorio,
+  puesta en marcha, comandos de calidad y flujo de demostración paso a paso,
+  incluido cómo obtener `FINANZAS_USER_ID` para el MCP local.
 
 ### Notes
 
